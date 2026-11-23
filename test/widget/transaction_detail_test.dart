@@ -9,10 +9,21 @@ void main() {
   TransactionView byId(String id) =>
       SampleData.transactions().firstWhere((tx) => tx.id == id);
 
+  /// A message that stated nothing but the amount: no fee, no VAT, no balance.
+  TransactionView bare() => TransactionView(
+    id: 'bare',
+    kind: TxKind.sent,
+    amount: 50,
+    provider: 'Telebirr',
+    occurredAt: DateTime(2026, 11, 20, 16, 44),
+    reference: 'CKJ2W8TT0E',
+    parseState: ParseState.partial,
+    rawSms: 'ETB 50.00 has been transferred. Transaction number CKJ2W8TT0E.',
+  );
+
   testWidgets('shows fields the message never stated as "Not stated"', (tester) async {
     await usePhoneSurface(tester);
-    // The refund template states only an amount and a reference.
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: byId('t6'))));
+    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: bare())));
 
     expect(find.text('Service fee'), findsOneWidget);
     expect(find.text('VAT'), findsOneWidget);
@@ -22,7 +33,7 @@ void main() {
 
   testWidgets('omits the total when no fee was stated', (tester) async {
     await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: byId('t6'))));
+    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: bare())));
 
     expect(find.text('Total debited'), findsNothing);
   });

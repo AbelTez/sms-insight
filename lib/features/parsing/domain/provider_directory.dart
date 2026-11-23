@@ -1,0 +1,97 @@
+import '../../messages/domain/sms_message.dart';
+import 'parser_result.dart';
+
+/// How confidently the provider behind a message was established.
+enum ProviderConfidence {
+  /// The originating address matched a known provider address. This is the
+  /// only identification the app treats as authoritative.
+  verifiedSender,
+
+  /// No usable sender address, so the provider was guessed from wording in
+  /// the body. Good enough to show someone what a message appears to say;
+  /// never good enough to record.
+  bodyHeuristic,
+
+  /// Neither the address nor the body identified a provider.
+  none,
+}
+
+/// The outcome of identifying a message's provider.
+class ProviderIdentification {
+  const ProviderIdentification(this.provider, this.confidence);
+
+  static const unidentified = ProviderIdentification(
+    ProviderType.unknown,
+    ProviderConfidence.none,
+  );
+
+  final ProviderType provider;
+  final ProviderConfidence confidence;
+
+  bool get isVerified => confidence == ProviderConfidence.verifiedSender;
+}
+
+/// The addresses each supported provider actually sends from.
+///
+/// Identification is an allowlist of originating addresses, not a search for
+/// the provider's name in the text: any message can contain the word "CBE",
+/// so matching on wording would let anyone fabricate a bank record. The
+/// allowlist is also why a provider can be added without touching parsers.
+abstract final class ProviderDirectory {
+  const ProviderDirectory._();
+
+  /// Known short codes and alphanumeric sender IDs, already normalised.
+  ///
+  /// Entries must be confirmed against real messages before being added;
+  /// a wrong entry here makes untrustworthy data look trustworthy.
+  static const Map<ProviderType, Set<String>> senderAddresses = {
+    ProviderType.cbe: {'cbe', 'cbebirr', 'commercialbankofethiopia'},
+    ProviderType.telebirr: {'telebirr', '127'},
+    ProviderType.ethioTelecom: {'ethiotelecom', 'ethiotel', '994', '804'},
+  };
+
+  /// Wording that suggests a provider when no sender address is available.
+  /// Used only for the manual-inspection path.
+  static const Map<ProviderType, Set<String>> bodyHints = {
+    ProviderType.cbe: {
+      'commercial bank of ethiopia',
+      'banking with cbe',
+      'cbebirr',
+      'cbe account',
+    },
+    ProviderType.telebirr: {'telebirr', 'e-money account'},
+    ProviderType.ethioTelecom: {'ethio telecom', 'package balance', 'ethiotelecom'},
+  };
+
+  /// Strips punctuation, spacing and the Ethiopian country code so that
+  /// "+251 127", "251127" and "127" are recognised as the same address.
+  static String normalizeSender(String? sender) {
+    if (sender == null) return '';
+    final trimmed = sender.toLowerCase().trim();
+    final compact = trimmed.replaceAll(RegExp(r'[^a-z0-9]'), '');
+    if (compact.length > 3 && compact.startsWith('251')) {
+      return compact.substring(3);
+    }
+    return compact;
+  }
+
+  static ProviderIdentification identify(SmsMessage message) {
+    final sender = normalizeSender(message.sender);
+    if (sender.isNotEmpty) {
+      for (final entry in senderAddresses.entries) {
+        if (entry.value.contains(sender)) {
+          return ProviderIdentification(entry.key, ProviderConfidence.verifiedSender);
+        }
+      }
+    }
+
+    final body = message.body.toLowerCase();
+    for (final entry in bodyHints.entries) {
+      if (entry.value.any(body.contains)) {
+        return ProviderIdentification(entry.key, ProviderConfidence.bodyHeuristic);
+      }
+    }
+
+    return ProviderIdentification.unidentified;
+  }
+}

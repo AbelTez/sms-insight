@@ -29,6 +29,40 @@ void main() {
     expect(find.text('Abebe Kebede'), findsOneWidget);
   });
 
+  testWidgets('offers no way to save, and says the result is not recorded', (
+    tester,
+  ) async {
+    await usePhoneSurface(tester);
+    await tester.pumpWidget(wrapScreen(const ImportScreen()));
+
+    await tester.enterText(find.byType(TextField), SampleData.exampleSms);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read message'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Save'), findsNothing);
+    expect(find.textContaining('Not added to history or totals'), findsOneWidget);
+  });
+
+  testWidgets('admits when the provider was only guessed from the wording', (
+    tester,
+  ) async {
+    await usePhoneSurface(tester);
+    await tester.pumpWidget(wrapScreen(const ImportScreen()));
+
+    // A pasted message has no originating address to verify.
+    await tester.enterText(find.byType(TextField), SampleData.exampleSms);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Read message'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.textContaining('provider guessed from the wording'),
+      findsOneWidget,
+    );
+    expect(find.text('Sender address verified'), findsNothing);
+  });
+
   testWidgets('says plainly when no template matched, and keeps the message', (
     tester,
   ) async {
@@ -45,7 +79,7 @@ void main() {
     expect(find.text('Amount'), findsNothing);
   });
 
-  testWidgets('discard clears the pasted text and the result', (tester) async {
+  testWidgets('clearing removes the pasted text and the result', (tester) async {
     await usePhoneSurface(tester);
     await tester.pumpWidget(wrapScreen(const ImportScreen()));
 
@@ -54,7 +88,7 @@ void main() {
     await tester.tap(find.text('Read message'));
     await tester.pumpAndSettle();
 
-    await tester.tap(find.text('Discard'));
+    await tester.tap(find.text('Clear'));
     await tester.pumpAndSettle();
 
     expect(find.textContaining('Recognized'), findsNothing);

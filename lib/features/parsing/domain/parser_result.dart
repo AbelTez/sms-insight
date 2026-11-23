@@ -1,4 +1,6 @@
 import '../../messages/domain/sms_message.dart';
+import 'message_source.dart';
+import 'provider_directory.dart';
 import '../../transactions/domain/transaction_model.dart';
 import '../../packages/domain/package_model.dart';
 import '../../alerts/domain/alert_model.dart';
@@ -44,7 +46,6 @@ enum MessageType {
   moneySent,
   accountDebit,
   payment,
-  refund,
   packagePurchased,
   packageBalance,
   packageExpired,
@@ -87,6 +88,12 @@ class ParseResult {
   final List<String> warnings;
   final DateTime parsedAt;
 
+  /// How the message reached the app.
+  final MessageSource source;
+
+  /// How the provider was established.
+  final ProviderConfidence providerConfidence;
+
   const ParseResult({
     required this.status,
     required this.provider,
@@ -98,7 +105,48 @@ class ParseResult {
     this.alert,
     this.warnings = const [],
     required this.parsedAt,
+    // Defaults are the untrusted ones on purpose: a result only becomes
+    // trustworthy by being told where it came from, never by omission.
+    this.source = MessageSource.manualImport,
+    this.providerConfidence = ProviderConfidence.none,
   });
+
+  /// Whether this result's origin allows it to be stored as history and
+  /// counted in totals.
+  ///
+  /// Requires both halves: the platform receiver delivered it, and the
+  /// originating address matched a known provider address. Parsed content
+  /// alone is never enough, because body text can be written by anyone.
+  bool get isProvenanceTrusted =>
+      source.isTrustedForAnalytics &&
+      providerConfidence == ProviderConfidence.verifiedSender;
+
+  /// True when this result may be recorded: trusted origin and the parser
+  /// actually understood something.
+  bool get mayEnterAnalytics =>
+      isProvenanceTrusted &&
+      (status == ParseStatus.parsed || status == ParseStatus.partial);
+
+  /// Returns a copy stamped with where the message came from.
+  ParseResult withProvenance({
+    required MessageSource source,
+    required ProviderConfidence providerConfidence,
+  }) {
+    return ParseResult(
+      status: status,
+      provider: provider,
+      category: category,
+      messageType: messageType,
+      parserVersion: parserVersion,
+      transaction: transaction,
+      packages: packages,
+      alert: alert,
+      warnings: warnings,
+      parsedAt: parsedAt,
+      source: source,
+      providerConfidence: providerConfidence,
+    );
+  }
 
   /// Factory for unrecognized messages
   factory ParseResult.unrecognized({

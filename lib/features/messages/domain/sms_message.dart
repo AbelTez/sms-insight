@@ -1,3 +1,4 @@
+import '../../parsing/domain/message_source.dart';
 import '../../parsing/domain/parser_result.dart';
 
 /// Represents a raw SMS message received on the device
@@ -14,6 +15,10 @@ class SmsMessage {
   final String fingerprint;
   final DateTime createdAt;
 
+  /// How this message arrived. Defaults to the untrusted case so a message
+  /// can only become trusted by being explicitly marked as received.
+  final MessageSource source;
+
   const SmsMessage({
     required this.id,
     this.sender,
@@ -26,6 +31,7 @@ class SmsMessage {
     this.parserVersion,
     required this.fingerprint,
     required this.createdAt,
+    this.source = MessageSource.manualImport,
   });
 
   SmsMessage copyWith({
@@ -40,6 +46,7 @@ class SmsMessage {
     String? parserVersion,
     String? fingerprint,
     DateTime? createdAt,
+    MessageSource? source,
   }) {
     return SmsMessage(
       id: id ?? this.id,
@@ -53,6 +60,7 @@ class SmsMessage {
       parserVersion: parserVersion ?? this.parserVersion,
       fingerprint: fingerprint ?? this.fingerprint,
       createdAt: createdAt ?? this.createdAt,
+      source: source ?? this.source,
     );
   }
 }

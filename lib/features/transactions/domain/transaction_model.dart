@@ -6,7 +6,6 @@ enum TransactionDirection {
   outgoing,
   debit,
   payment,
-  refund,
   unknown;
 
   static TransactionDirection fromString(String? value) {
@@ -25,8 +24,6 @@ enum TransactionDirection {
       case 'payment':
       case 'paid':
         return TransactionDirection.payment;
-      case 'refund':
-        return TransactionDirection.refund;
       default:
         return TransactionDirection.unknown;
     }

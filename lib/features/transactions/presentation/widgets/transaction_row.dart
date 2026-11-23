@@ -11,7 +11,6 @@ import '../models/transaction_view.dart';
 ({IconData icon, bool isIncoming}) transactionMeta(TxKind kind) {
   return switch (kind) {
     TxKind.received => (icon: AppIcons.incoming, isIncoming: true),
-    TxKind.refund => (icon: AppIcons.refund, isIncoming: true),
     TxKind.sent => (icon: AppIcons.outgoing, isIncoming: false),
     TxKind.debit => (icon: AppIcons.outgoing, isIncoming: false),
     TxKind.payment => (icon: AppIcons.payment, isIncoming: false),

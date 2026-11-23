@@ -127,19 +127,6 @@ abstract final class SampleData {
           '12,000.00 from Hanna Girma on 21/11/2026 10:05. Your Current Balance is '
           'ETB 45,327.90. Thank you for Banking with CBE!',
     ),
-    TransactionView(
-      id: 't6',
-      kind: TxKind.refund,
-      counterparty: 'Ethio Telecom',
-      amount: 50,
-      provider: 'Telebirr',
-      occurredAt: _at(3, 16, 44),
-      reference: 'CKJ2W8TT0E',
-      parseState: ParseState.parsed,
-      rawSms:
-          'Dear Customer, ETB 50.00 has been refunded to your telebirr account. '
-          'Transaction number CKJ2W8TT0E.',
-    ),
   ];
 
   /// Bundle sizes are known here because a purchase message stated them.

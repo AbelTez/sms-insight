@@ -19,7 +19,6 @@ abstract final class AppIcons {
   // Transactions
   static const incoming = Icons.south_west_rounded;
   static const outgoing = Icons.north_east_rounded;
-  static const refund = Icons.undo_rounded;
   static const payment = Icons.shopping_bag_outlined;
 
   // Resources

@@ -43,8 +43,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     _OnboardingStep(
       icon: AppIcons.paste,
       title: 'How messages get in',
-      body: 'Paste or share an SMS into the app to read it. We only ask for '
-          'permissions when a feature needs them.',
+      body: 'Your history and totals are built only from messages received '
+          'from a verified provider address. You can paste a message to check '
+          'what it says, but checked messages are never recorded.',
     ),
   ];
 

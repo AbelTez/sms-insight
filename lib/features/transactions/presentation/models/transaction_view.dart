@@ -2,7 +2,6 @@
 /// renders, which in turn match the doc's `transaction_type` column.
 enum TxKind {
   received('Received'),
-  refund('Refund'),
   sent('Sent'),
   debit('Debit'),
   payment('Payment');
@@ -11,8 +10,8 @@ enum TxKind {
 
   final String label;
 
-  /// Incoming types are rendered in the success tone with a leading "+".
-  bool get isIncoming => this == TxKind.received || this == TxKind.refund;
+  /// Incoming transfers are rendered in the success tone with a leading "+".
+  bool get isIncoming => this == TxKind.received;
 }
 
 /// Whether the parser filled every field it expected to, or only some.

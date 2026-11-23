@@ -1,25 +1,27 @@
 import '../../messages/domain/sms_message.dart';
 import 'parser_result.dart';
 import 'parsers/cbe/cbe_parser.dart';
-import 'parsers/telebirr/telebirr_parser.dart';
 import 'parsers/ethio_telecom/ethio_telecom_parser.dart';
+import 'parsers/telebirr/telebirr_parser.dart';
+import 'provider_directory.dart';
 
-/// Central registry responsible for routing messages to appropriate provider parsers.
+/// Routes a message to the parser for its provider, and records how
+/// confidently that provider was established.
+///
+/// Routing is driven by the originating address first. Body wording is only
+/// consulted when there is no usable address, and a result reached that way is
+/// marked [ProviderConfidence.bodyHeuristic] so nothing downstream can mistake
+/// it for a verified record.
 class ParserRegistry {
-  final List<SmsParser> _parsers = [];
-
   ParserRegistry({List<SmsParser>? customParsers}) {
     if (customParsers != null) {
       _parsers.addAll(customParsers);
     } else {
-      // Default initial supported providers
-      _parsers.addAll([
-        TelebirrParser(),
-        CbeParser(),
-        EthioTelecomParser(),
-      ]);
+      _parsers.addAll([TelebirrParser(), CbeParser(), EthioTelecomParser()]);
     }
   }
+
+  final List<SmsParser> _parsers = [];
 
   /// List of currently registered parsers
   List<SmsParser> get parsers => List.unmodifiable(_parsers);
@@ -30,35 +32,72 @@ class ParserRegistry {
     _parsers.add(parser);
   }
 
-  /// Locates the appropriate parser for a given SMS message
-  SmsParser? findParser(SmsMessage message) {
+  SmsParser? parserFor(ProviderType provider) {
     for (final parser in _parsers) {
-      if (parser.canParse(message)) {
-        return parser;
-      }
+      if (parser.provider == provider) return parser;
     }
     return null;
   }
 
-  /// Routes and parses the message through the matching provider parser
+  /// Locates a parser by asking each one whether it recognises the message.
+  ///
+  /// This is the unverified path: it can only ever be as reliable as the
+  /// wording it inspects.
+  SmsParser? findParser(SmsMessage message) {
+    for (final parser in _parsers) {
+      if (parser.canParse(message)) return parser;
+    }
+    return null;
+  }
+
+  /// Identifies the provider, parses, and stamps the result with its
+  /// provenance.
   ParseResult parse(SmsMessage message) {
-    final parser = findParser(message);
+    final identification = ProviderDirectory.identify(message);
+
+    // A verified address decides the parser outright. Without this, a message
+    // whose body merely mentions another provider could be routed by wording
+    // instead of by who actually sent it. An unverified identification still
+    // routes to that provider's parser so the message can be inspected; what
+    // changes is the confidence recorded on the result, not the routing.
+    SmsParser? parser;
+    if (identification.provider != ProviderType.unknown) {
+      parser = parserFor(identification.provider);
+    }
+    parser ??= findParser(message);
+
     if (parser == null) {
       return ParseResult.unrecognized(
-        provider: ProviderType.unknown,
+        provider: identification.provider,
         parserVersion: 'none',
-        warnings: ['No matching provider parser found for sender: ${message.sender}'],
+        warnings: [
+          identification.confidence == ProviderConfidence.none
+              ? 'No provider could be identified from the sender or the message.'
+              : 'No parser is registered for ${identification.provider.name}.',
+        ],
+      ).withProvenance(
+        source: message.source,
+        providerConfidence: identification.confidence,
       );
     }
 
+    final ParseResult result;
     try {
-      return parser.parse(message);
+      result = parser.parse(message);
     } catch (e, stack) {
       return ParseResult.failed(
         provider: parser.provider,
         parserVersion: parser.version,
         error: 'Parsing exception: $e\n$stack',
+      ).withProvenance(
+        source: message.source,
+        providerConfidence: identification.confidence,
       );
     }
+
+    return result.withProvenance(
+      source: message.source,
+      providerConfidence: identification.confidence,
+    );
   }
 }

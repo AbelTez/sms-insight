@@ -15,14 +15,19 @@ import '../../packages/domain/package_model.dart';
 import '../../parsing/domain/normalization_utils.dart';
 import '../../parsing/domain/parser_registry.dart';
 import '../../parsing/domain/parser_result.dart';
+import '../../parsing/domain/provider_directory.dart';
 import '../../transactions/domain/transaction_model.dart';
 
-/// Manual import: paste a message, see exactly what the parser extracted,
-/// then keep or discard it.
+/// Check a message: paste one, see exactly what the parser extracted.
 ///
-/// This is the MVP's ingestion path, and the preview runs the real provider
-/// parsers rather than a mock, so what is shown here is what the engine
-/// actually understood. Persisting the result arrives with the database.
+/// Nothing here is ever recorded. A pasted message has no originating
+/// address, so the app cannot know who really sent it or whether the text was
+/// edited; treating it as a transaction would put unverifiable figures into
+/// history and totals. History and totals come only from messages the app
+/// receives itself, from an address that matches a known provider.
+///
+/// The preview runs the real provider parsers rather than a mock, so what is
+/// shown is exactly what the engine understood.
 class ImportScreen extends StatefulWidget {
   const ImportScreen({super.key, this.onBack, this.registry});
 
@@ -81,7 +86,11 @@ class _ImportScreenState extends State<ImportScreen> {
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl * 2),
       children: [
-        ScreenHeader(title: 'Paste SMS', subtitle: 'Manual import', onBack: widget.onBack),
+        ScreenHeader(
+          title: 'Check a message',
+          subtitle: 'Nothing pasted here is saved',
+          onBack: widget.onBack,
+        ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: TextField(
@@ -212,6 +221,16 @@ class _ResultCard extends StatelessWidget {
               ),
             ],
           ),
+          if (result.provider != ProviderType.unknown)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                result.providerConfidence == ProviderConfidence.verifiedSender
+                    ? 'Sender address verified'
+                    : 'Sender unknown · provider guessed from the wording',
+                style: AppText.micro.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ),
           const SizedBox(height: Gap.sm),
           if (rows.isEmpty)
             Padding(
@@ -227,32 +246,23 @@ class _ResultCard extends StatelessWidget {
           else
             DividedColumn(children: rows),
           const SizedBox(height: Gap.md),
+          // There is deliberately no save action. See the class comment.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Icon(AppIcons.info, size: 15, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(width: 6),
               Expanded(
-                child: OutlineAction(
-                  icon: AppIcons.delete,
-                  label: 'Discard',
-                  onPressed: onDiscard,
-                ),
-              ),
-              const SizedBox(width: Gap.sm),
-              Expanded(
-                child: OutlineAction(
-                  icon: AppIcons.add,
-                  label: 'Save',
-                  dashedAccent: true,
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Saving needs local storage, which lands next.'),
-                      ),
-                    );
-                  },
+                child: Text(
+                  'Not added to history or totals. Those come only from messages '
+                  'the app receives from a verified provider address.',
+                  style: AppText.xs.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ),
             ],
           ),
+          const SizedBox(height: Gap.md),
+          OutlineAction(icon: AppIcons.delete, label: 'Clear', onPressed: onDiscard),
         ],
       ),
     );
@@ -329,7 +339,6 @@ String _typeLabel(MessageType type) {
     MessageType.moneySent => 'transfer out',
     MessageType.accountDebit => 'account debit',
     MessageType.payment => 'payment',
-    MessageType.refund => 'refund',
     MessageType.packagePurchased => 'package purchase',
     MessageType.packageBalance => 'package balance',
     MessageType.packageExpired => 'package expiry',
@@ -346,7 +355,6 @@ String _directionLabel(TransactionDirection direction) {
     TransactionDirection.outgoing => 'Sent',
     TransactionDirection.debit => 'Debit',
     TransactionDirection.payment => 'Payment',
-    TransactionDirection.refund => 'Refund',
     TransactionDirection.unknown => 'Unknown',
   };
 }
