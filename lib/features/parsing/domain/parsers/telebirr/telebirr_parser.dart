@@ -1,64 +1,90 @@
 import 'package:uuid/uuid.dart';
+
+import '../../../../alerts/domain/alert_model.dart';
 import '../../../../messages/domain/sms_message.dart';
 import '../../../../transactions/domain/transaction_model.dart';
-import '../../../../alerts/domain/alert_model.dart';
-import '../../parser_result.dart';
 import '../../normalization_utils.dart';
+import '../../parser_result.dart';
+import '../../transaction_patterns.dart';
 
+/// Telebirr templates: incoming and outgoing transfers, merchant payments,
+/// airtime purchases and security codes.
 class TelebirrParser implements SmsParser {
   @override
   ProviderType get provider => ProviderType.telebirr;
 
   @override
-  String get version => '1.0.0';
+  String get version => '1.1.0';
 
   final _uuid = const Uuid();
+
+  static final _securityCode = RegExp(
+    r'verification code|\botp\b|security code',
+    caseSensitive: false,
+  );
+  static final _received = RegExp(r'received\s+ETB', caseSensitive: false);
+  static final _transferred = RegExp(r'transferred\s+ETB', caseSensitive: false);
+  static final _paid = RegExp(r'paid\s+ETB', caseSensitive: false);
+  static final _airtime = RegExp(r'bought\s+ETB.*airtime', caseSensitive: false);
+
+  /// "from ABEBE KEBEDE (2519****1234)" and "from Abebe Kebede(2519****4521)".
+  static final _counterpartyWithPhone = RegExp(
+    r'(?:from|to)\s+([^(]+?)\s*\(([^)]+)\)',
+    caseSensitive: false,
+  );
+  static final _counterpartyNameOnly = RegExp(
+    r'(?:from|to)\s+(.+?)\s+on\s+\d',
+    caseSensitive: false,
+  );
 
   @override
   bool canParse(SmsMessage message) {
     final sender = message.sender?.toLowerCase().trim() ?? '';
-    if (sender == 'telebirr' || sender.contains('telebirr')) {
+    if (sender == 'telebirr' || sender == '127' || sender.contains('telebirr')) {
       return true;
     }
     final body = message.body.toLowerCase();
-    return body.contains('telebirr') ||
-        body.contains('transaction number: tb') ||
-        body.contains('transferred etb');
+    return body.contains('telebirr') || body.contains('e-money account');
   }
 
   @override
   ParseResult parse(SmsMessage message) {
-    final normalized = NormalizationUtils.normalizeText(message.body);
+    final text = NormalizationUtils.normalizeText(message.body);
 
-    // 1. Check for Security / OTP Alert
-    if (normalized.contains('verification code') ||
-        normalized.contains('OTP') ||
-        normalized.contains('security code')) {
-      return _parseSecurityAlert(message, normalized);
+    if (_securityCode.hasMatch(text)) {
+      return _parseSecurityAlert(message, text);
+    }
+    if (_received.hasMatch(text)) {
+      return _parseTransfer(
+        message,
+        text,
+        keyword: 'received',
+        direction: TransactionDirection.incoming,
+        messageType: MessageType.moneyReceived,
+      );
+    }
+    if (_transferred.hasMatch(text)) {
+      return _parseTransfer(
+        message,
+        text,
+        keyword: 'transferred',
+        direction: TransactionDirection.outgoing,
+        messageType: MessageType.moneySent,
+      );
+    }
+    if (_paid.hasMatch(text)) {
+      return _parseTransfer(
+        message,
+        text,
+        keyword: 'paid',
+        direction: TransactionDirection.payment,
+        messageType: MessageType.payment,
+      );
+    }
+    if (_airtime.hasMatch(text)) {
+      return _parseAirtime(message, text);
     }
 
-    // 2. Incoming transfer
-    if (normalized.contains('You have received ETB')) {
-      return _parseIncomingTransfer(message, normalized);
-    }
-
-    // 3. Outgoing transfer
-    if (normalized.contains('You have transferred ETB')) {
-      return _parseOutgoingTransfer(message, normalized);
-    }
-
-    // 4. Merchant payment
-    if (normalized.contains('You have paid ETB')) {
-      return _parseMerchantPayment(message, normalized);
-    }
-
-    // 5. Airtime buy
-    if (normalized.contains('You have bought ETB') &&
-        normalized.contains('airtime')) {
-      return _parseAirtimeBuy(message, normalized);
-    }
-
-    // Unrecognized Telebirr message
     return ParseResult.unrecognized(
       provider: provider,
       parserVersion: version,
@@ -71,7 +97,7 @@ class TelebirrParser implements SmsParser {
       id: _uuid.v4(),
       messageId: message.id,
       alertType: AlertType.security,
-      title: 'Telebirr Security Code',
+      title: 'Telebirr security code',
       description: text,
       priority: 3,
       createdAt: DateTime.now().toUtc(),
@@ -88,184 +114,106 @@ class TelebirrParser implements SmsParser {
     );
   }
 
-  ParseResult _parseIncomingTransfer(SmsMessage message, String text) {
-    // Example: You have received ETB 500.00 from ABEBE KEBEDE (2519****1234) on 2026-11-20 14:30:15. Transaction number: TB123456789. Your current balance is ETB 1,250.50.
-    final amountRegex = RegExp(r'received ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final amountMinor = NormalizationUtils.extractAmountWithRegex(text, amountRegex);
-
+  /// Transfers, payments and anything else shaped as "<verb> ETB <amount>
+  /// <to|from> <party> on <date>", which is every Telebirr money template.
+  ParseResult _parseTransfer(
+    SmsMessage message,
+    String text, {
+    required String keyword,
+    required TransactionDirection direction,
+    required MessageType messageType,
+  }) {
+    final amountMinor = TxPatterns.amountAfter(text, keyword);
     if (amountMinor == null) {
       return ParseResult.unrecognized(
         provider: provider,
         parserVersion: version,
-        warnings: ['Failed to extract received amount from Telebirr message'],
+        warnings: ['Could not read the amount from this Telebirr message.'],
       );
     }
 
-    // Counterparty Name & Phone
     String? counterpartyName;
     String? counterpartyPhone;
-    final counterpartyMatch = RegExp(r'from\s+([^(]+?)\s*\(([^)]+)\)').firstMatch(text);
-    if (counterpartyMatch != null) {
-      counterpartyName = counterpartyMatch.group(1)?.trim();
-      counterpartyPhone = NormalizationUtils.maskPhoneNumber(counterpartyMatch.group(2)!);
+    final withPhone = _counterpartyWithPhone.firstMatch(text);
+    if (withPhone != null) {
+      counterpartyName = withPhone.group(1)?.trim();
+      counterpartyPhone = NormalizationUtils.maskPhoneNumber(withPhone.group(2)!);
     } else {
-      // Fallback: without phone
-      final nameOnlyMatch = RegExp(r'from\s+([^on]+?)\s+on\s+').firstMatch(text);
-      if (nameOnlyMatch != null) {
-        counterpartyName = nameOnlyMatch.group(1)?.trim();
-      }
+      counterpartyName = _counterpartyNameOnly.firstMatch(text)?.group(1)?.trim();
     }
 
-    // Date
-    final dateMatch = RegExp(r'on\s+([\d-]+\s+[\d:]+)').firstMatch(text);
-    final txDate = dateMatch != null
-        ? NormalizationUtils.parseDateTime(dateMatch.group(1)!)
-        : null;
+    final occurredAt = TxPatterns.occurredAtIn(text);
+    final reference = TxPatterns.referenceIn(text);
+    final feeMinor = TxPatterns.amountMatching(text, TxPatterns.fee);
+    final vatMinor = TxPatterns.amountMatching(text, TxPatterns.vat);
+    final balanceMinor = TxPatterns.amountMatching(text, TxPatterns.balance);
 
-    // Reference
-    final refMatch = RegExp(r'Transaction (?:number|ID):\s*([A-Za-z0-9]+)').firstMatch(text);
-    final ref = refMatch?.group(1);
-
-    // Balance
-    final balanceRegex = RegExp(r'(?:current balance is|new telebirr balance is)\s*ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final balanceMinor = NormalizationUtils.extractAmountWithRegex(text, balanceRegex);
-
-    final transaction = ParsedTransaction(
-      id: _uuid.v4(),
-      messageId: message.id,
-      provider: provider,
-      transactionDirection: TransactionDirection.incoming,
-      amountMinor: amountMinor,
-      currency: 'ETB',
-      counterpartyName: counterpartyName,
-      counterpartyPhone: counterpartyPhone,
+    final assessment = assessTransactionFields(
+      occurredAt: occurredAt,
+      reference: reference,
       reportedBalanceMinor: balanceMinor,
-      transactionAt: txDate,
-      reference: ref,
-      createdAt: DateTime.now().toUtc(),
     );
-
-    return ParseResult(
-      status: ParseStatus.parsed,
-      provider: provider,
-      category: MessageCategory.financial,
-      messageType: MessageType.moneyReceived,
-      parserVersion: version,
-      transaction: transaction,
-      parsedAt: DateTime.now().toUtc(),
-    );
-  }
-
-  ParseResult _parseOutgoingTransfer(SmsMessage message, String text) {
-    // Example: You have transferred ETB 350.00 to CHALA BEKELE (2519****4321) on 2026-11-22 10:00:22. Transaction number: TB456789123. Service fee: ETB 2.00, VAT: ETB 0.30. Your current balance is ETB 898.20.
-    final amountRegex = RegExp(r'transferred ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final amountMinor = NormalizationUtils.extractAmountWithRegex(text, amountRegex);
-
-    if (amountMinor == null) {
-      return ParseResult.unrecognized(
-        provider: provider,
-        parserVersion: version,
-        warnings: ['Failed to extract transferred amount from Telebirr message'],
-      );
-    }
-
-    // Counterparty
-    String? counterpartyName;
-    String? counterpartyPhone;
-    final counterpartyMatch = RegExp(r'to\s+([^(]+?)\s*\(([^)]+)\)').firstMatch(text);
-    if (counterpartyMatch != null) {
-      counterpartyName = counterpartyMatch.group(1)?.trim();
-      counterpartyPhone = NormalizationUtils.maskPhoneNumber(counterpartyMatch.group(2)!);
-    }
-
-    // Date
-    final dateMatch = RegExp(r'on\s+([\d-]+\s+[\d:]+)').firstMatch(text);
-    final txDate = dateMatch != null
-        ? NormalizationUtils.parseDateTime(dateMatch.group(1)!)
-        : null;
-
-    // Reference
-    final refMatch = RegExp(r'Transaction (?:number|ID):\s*([A-Za-z0-9]+)').firstMatch(text);
-    final ref = refMatch?.group(1);
-
-    // Fee & VAT
-    final feeRegex = RegExp(r'Service fee:\s*ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final feeMinor = NormalizationUtils.extractAmountWithRegex(text, feeRegex);
-
-    final vatRegex = RegExp(r'VAT:\s*ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final vatMinor = NormalizationUtils.extractAmountWithRegex(text, vatRegex);
-
-    // Total debit = amount + fee + vat
-    int? totalDebitMinor;
-    if (amountMinor > 0) {
-      totalDebitMinor = amountMinor + (feeMinor ?? 0) + (vatMinor ?? 0);
-    }
-
-    // Balance
-    final balanceRegex = RegExp(r'current balance is\s*ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final balanceMinor = NormalizationUtils.extractAmountWithRegex(text, balanceRegex);
 
     final transaction = ParsedTransaction(
       id: _uuid.v4(),
       messageId: message.id,
       provider: provider,
-      transactionDirection: TransactionDirection.outgoing,
+      transactionDirection: direction,
       amountMinor: amountMinor,
       currency: 'ETB',
       feeMinor: feeMinor,
       taxMinor: vatMinor,
-      totalDebitMinor: totalDebitMinor,
+      totalDebitMinor: _totalDebit(
+        direction: direction,
+        amountMinor: amountMinor,
+        feeMinor: feeMinor,
+        vatMinor: vatMinor,
+      ),
       counterpartyName: counterpartyName,
       counterpartyPhone: counterpartyPhone,
       reportedBalanceMinor: balanceMinor,
-      transactionAt: txDate,
-      reference: ref,
+      transactionAt: occurredAt,
+      reference: reference,
       createdAt: DateTime.now().toUtc(),
     );
 
     return ParseResult(
-      status: ParseStatus.parsed,
+      status: assessment.status,
       provider: provider,
       category: MessageCategory.financial,
-      messageType: MessageType.moneySent,
+      messageType: messageType,
       parserVersion: version,
       transaction: transaction,
+      warnings: assessment.warnings,
       parsedAt: DateTime.now().toUtc(),
     );
   }
 
-  ParseResult _parseMerchantPayment(SmsMessage message, String text) {
-    // Example: You have paid ETB 450.00 to TOTAL ENERGIES (Merchant ID: 12345) on 2026-11-22 12:10:05. Transaction number: TB789123456. Transaction fee: ETB 0.00. Your current balance is ETB 448.20.
-    final amountRegex = RegExp(r'paid ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final amountMinor = NormalizationUtils.extractAmountWithRegex(text, amountRegex);
-
+  ParseResult _parseAirtime(SmsMessage message, String text) {
+    final amountMinor = TxPatterns.amountAfter(text, 'bought');
     if (amountMinor == null) {
       return ParseResult.unrecognized(
         provider: provider,
         parserVersion: version,
-        warnings: ['Failed to extract payment amount from Telebirr message'],
+        warnings: ['Could not read the airtime amount from this Telebirr message.'],
       );
     }
 
-    String? merchantName;
-    final merchantMatch = RegExp(r'to\s+([^(on]+?)(?:\s*\([^)]*\))?\s+on\s+').firstMatch(text);
-    if (merchantMatch != null) {
-      merchantName = merchantMatch.group(1)?.trim();
-    }
+    final phoneMatch = RegExp(
+      r'airtime for\s+(\S+?)\s+on\s+',
+      caseSensitive: false,
+    ).firstMatch(text);
 
-    final dateMatch = RegExp(r'on\s+([\d-]+\s+[\d:]+)').firstMatch(text);
-    final txDate = dateMatch != null
-        ? NormalizationUtils.parseDateTime(dateMatch.group(1)!)
-        : null;
+    final occurredAt = TxPatterns.occurredAtIn(text);
+    final reference = TxPatterns.referenceIn(text);
+    final feeMinor = TxPatterns.amountMatching(text, TxPatterns.fee);
+    final balanceMinor = TxPatterns.amountMatching(text, TxPatterns.balance);
 
-    final refMatch = RegExp(r'Transaction (?:number|ID):\s*([A-Za-z0-9]+)').firstMatch(text);
-    final ref = refMatch?.group(1);
-
-    final feeRegex = RegExp(r'(?:Transaction|Service) fee:\s*ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final feeMinor = NormalizationUtils.extractAmountWithRegex(text, feeRegex);
-
-    final balanceRegex = RegExp(r'current balance is\s*ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final balanceMinor = NormalizationUtils.extractAmountWithRegex(text, balanceRegex);
+    final assessment = assessTransactionFields(
+      occurredAt: occurredAt,
+      reference: reference,
+      reportedBalanceMinor: balanceMinor,
+    );
 
     final transaction = ParsedTransaction(
       id: _uuid.v4(),
@@ -275,78 +223,47 @@ class TelebirrParser implements SmsParser {
       amountMinor: amountMinor,
       currency: 'ETB',
       feeMinor: feeMinor,
-      totalDebitMinor: amountMinor + (feeMinor ?? 0),
-      counterpartyName: merchantName,
+      totalDebitMinor: _totalDebit(
+        direction: TransactionDirection.payment,
+        amountMinor: amountMinor,
+        feeMinor: feeMinor,
+        vatMinor: null,
+      ),
+      counterpartyName: 'Airtime recharge',
+      counterpartyPhone: phoneMatch != null
+          ? NormalizationUtils.maskPhoneNumber(phoneMatch.group(1)!)
+          : null,
       reportedBalanceMinor: balanceMinor,
-      transactionAt: txDate,
-      reference: ref,
+      transactionAt: occurredAt,
+      reference: reference,
       createdAt: DateTime.now().toUtc(),
     );
 
     return ParseResult(
-      status: ParseStatus.parsed,
+      status: assessment.status,
       provider: provider,
       category: MessageCategory.financial,
       messageType: MessageType.payment,
       parserVersion: version,
       transaction: transaction,
+      warnings: assessment.warnings,
       parsedAt: DateTime.now().toUtc(),
     );
   }
+}
 
-  ParseResult _parseAirtimeBuy(SmsMessage message, String text) {
-    // Example: You have bought ETB 50.00 airtime for 2519****1234 on 2026-11-22 13:00:00. Transaction number: TB321654987. Your current balance is ETB 398.20.
-    final amountRegex = RegExp(r'bought ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final amountMinor = NormalizationUtils.extractAmountWithRegex(text, amountRegex);
-
-    if (amountMinor == null) {
-      return ParseResult.unrecognized(
-        provider: provider,
-        parserVersion: version,
-        warnings: ['Failed to extract airtime amount from Telebirr message'],
-      );
-    }
-
-    final phoneMatch = RegExp(r'airtime for\s+(\S+)\s+on\s+').firstMatch(text);
-    final phone = phoneMatch != null
-        ? NormalizationUtils.maskPhoneNumber(phoneMatch.group(1)!)
-        : null;
-
-    final dateMatch = RegExp(r'on\s+([\d-]+\s+[\d:]+)').firstMatch(text);
-    final txDate = dateMatch != null
-        ? NormalizationUtils.parseDateTime(dateMatch.group(1)!)
-        : null;
-
-    final refMatch = RegExp(r'Transaction (?:number|ID):\s*([A-Za-z0-9]+)').firstMatch(text);
-    final ref = refMatch?.group(1);
-
-    final balanceRegex = RegExp(r'current balance is\s*ETB\s*([\d,]+(?:\.\d{1,2})?)');
-    final balanceMinor = NormalizationUtils.extractAmountWithRegex(text, balanceRegex);
-
-    final transaction = ParsedTransaction(
-      id: _uuid.v4(),
-      messageId: message.id,
-      provider: provider,
-      transactionDirection: TransactionDirection.payment,
-      amountMinor: amountMinor,
-      currency: 'ETB',
-      counterpartyPhone: phone,
-      counterpartyName: 'Airtime Recharge',
-      totalDebitMinor: amountMinor,
-      reportedBalanceMinor: balanceMinor,
-      transactionAt: txDate,
-      reference: ref,
-      createdAt: DateTime.now().toUtc(),
-    );
-
-    return ParseResult(
-      status: ParseStatus.parsed,
-      provider: provider,
-      category: MessageCategory.financial,
-      messageType: MessageType.payment,
-      parserVersion: version,
-      transaction: transaction,
-      parsedAt: DateTime.now().toUtc(),
-    );
-  }
+/// The total actually taken from the account.
+///
+/// Returns null unless the message stated a fee. Adding an assumed zero fee
+/// would turn "we do not know the charges" into "there were no charges", which
+/// is a claim the message does not make. Incoming money has no total to state.
+int? _totalDebit({
+  required TransactionDirection direction,
+  required int amountMinor,
+  required int? feeMinor,
+  required int? vatMinor,
+}) {
+  if (direction == TransactionDirection.incoming) return null;
+  if (feeMinor == null) return null;
+  return amountMinor + feeMinor + (vatMinor ?? 0);
 }
