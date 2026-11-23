@@ -1,0 +1,97 @@
+[
+  {
+    "id": "telebirr_incoming_001",
+    "description": "Incoming P2P transfer",
+    "sender": "telebirr",
+    "receivedAt": "2026-11-20T14:30:15Z",
+    "rawBody": "You have received ETB 500.00 from ABEBE KEBEDE (2519****1234) on 2026-11-20 14:30:15. Transaction number: TB123456789. Your current balance is ETB 1,250.50.",
+    "expected": {
+      "status": "parsed",
+      "provider": "telebirr",
+      "category": "financial",
+      "messageType": "moneyReceived",
+      "direction": "incoming",
+      "amountMinor": 50000,
+      "currency": "ETB",
+      "counterpartyName": "ABEBE KEBEDE",
+      "counterpartyPhone": "2519****1234",
+      "reference": "TB123456789",
+      "reportedBalanceMinor": 125050
+    }
+  },
+  {
+    "id": "telebirr_outgoing_001",
+    "description": "Outgoing P2P transfer with fee and VAT",
+    "sender": "telebirr",
+    "receivedAt": "2026-11-22T10:00:22Z",
+    "rawBody": "You have transferred ETB 350.00 to CHALA BEKELE (2519****4321) on 2026-11-22 10:00:22. Transaction number: TB456789123. Service fee: ETB 2.00, VAT: ETB 0.30. Your current balance is ETB 898.20.",
+    "expected": {
+      "status": "parsed",
+      "provider": "telebirr",
+      "category": "financial",
+      "messageType": "moneySent",
+      "direction": "outgoing",
+      "amountMinor": 35000,
+      "currency": "ETB",
+      "feeMinor": 200,
+      "taxMinor": 30,
+      "totalDebitMinor": 35230,
+      "counterpartyName": "CHALA BEKELE",
+      "counterpartyPhone": "2519****4321",
+      "reference": "TB456789123",
+      "reportedBalanceMinor": 89820
+    }
+  },
+  {
+    "id": "telebirr_payment_001",
+    "description": "Merchant payment",
+    "sender": "telebirr",
+    "receivedAt": "2026-11-22T12:10:05Z",
+    "rawBody": "You have paid ETB 450.00 to TOTAL ENERGIES (Merchant ID: 12345) on 2026-11-22 12:10:05. Transaction number: TB789123456. Transaction fee: ETB 0.00. Your current balance is ETB 448.20.",
+    "expected": {
+      "status": "parsed",
+      "provider": "telebirr",
+      "category": "financial",
+      "messageType": "payment",
+      "direction": "payment",
+      "amountMinor": 45000,
+      "currency": "ETB",
+      "feeMinor": 0,
+      "counterpartyName": "TOTAL ENERGIES",
+      "reference": "TB789123456",
+      "reportedBalanceMinor": 44820
+    }
+  },
+  {
+    "id": "telebirr_airtime_001",
+    "description": "Airtime purchase",
+    "sender": "telebirr",
+    "receivedAt": "2026-11-22T13:00:00Z",
+    "rawBody": "You have bought ETB 50.00 airtime for 2519****1234 on 2026-11-22 13:00:00. Transaction number: TB321654987. Your current balance is ETB 398.20.",
+    "expected": {
+      "status": "parsed",
+      "provider": "telebirr",
+      "category": "financial",
+      "messageType": "payment",
+      "direction": "payment",
+      "amountMinor": 5000,
+      "currency": "ETB",
+      "counterpartyPhone": "2519****1234",
+      "reference": "TB321654987",
+      "reportedBalanceMinor": 39820
+    }
+  },
+  {
+    "id": "telebirr_otp_001",
+    "description": "Security OTP verification code (non-transaction)",
+    "sender": "telebirr",
+    "receivedAt": "2026-11-22T14:00:00Z",
+    "rawBody": "Your verification code is 456789. Do not share your OTP with anyone.",
+    "expected": {
+      "status": "parsed",
+      "provider": "telebirr",
+      "category": "security",
+      "messageType": "securityAlert"
+    }
+  }
+]

@@ -1,0 +1,80 @@
+[
+  {
+    "id": "cbe_credited_001",
+    "description": "Incoming credit to CBE bank account",
+    "sender": "CBE",
+    "receivedAt": "2026-11-22T11:20:45Z",
+    "rawBody": "Dear Customer, your CBE Account 1000****1234 has been credited with ETB 2,500.00 on 22/11/2026 at 11:20:45 by ABEBE BIKILA. Ref: FT26326ABC12. Your current balance is ETB 15,450.75.",
+    "expected": {
+      "status": "parsed",
+      "provider": "cbe",
+      "category": "financial",
+      "messageType": "moneyReceived",
+      "direction": "incoming",
+      "amountMinor": 250000,
+      "currency": "ETB",
+      "counterpartyName": "ABEBE BIKILA",
+      "reference": "FT26326ABC12",
+      "reportedBalanceMinor": 1545075
+    }
+  },
+  {
+    "id": "cbe_debited_transfer_001",
+    "description": "Outgoing debit / transfer with service charge",
+    "sender": "CBE",
+    "receivedAt": "2026-11-22T15:10:02Z",
+    "rawBody": "Dear Customer, your CBE Account 1000****1234 has been debited with ETB 1,200.00 on 22/11/2026 at 15:10:02 for transfer to KEBEDE DERESSE. Ref: FT26326XYZ99. Service Charge: ETB 5.00. Your current balance is ETB 14,245.75.",
+    "expected": {
+      "status": "parsed",
+      "provider": "cbe",
+      "category": "financial",
+      "messageType": "moneySent",
+      "direction": "outgoing",
+      "amountMinor": 120000,
+      "currency": "ETB",
+      "feeMinor": 500,
+      "totalDebitMinor": 120500,
+      "counterpartyName": "KEBEDE DERESSE",
+      "reference": "FT26326XYZ99",
+      "reportedBalanceMinor": 1424575
+    }
+  },
+  {
+    "id": "cbe_atm_debit_001",
+    "description": "ATM cash withdrawal debit",
+    "sender": "CBE",
+    "receivedAt": "2026-11-22T16:05:10Z",
+    "rawBody": "Dear Customer, your CBE Account 1000****1234 has been debited with ETB 2,000.00 on 22/11/2026 at 16:05:10 at ATM-BOLE-01. Ref: ATM26326123. Your current balance is ETB 12,245.75.",
+    "expected": {
+      "status": "parsed",
+      "provider": "cbe",
+      "category": "financial",
+      "messageType": "accountDebit",
+      "direction": "debit",
+      "amountMinor": 200000,
+      "currency": "ETB",
+      "counterpartyName": "ATM-BOLE-01",
+      "reference": "ATM26326123",
+      "reportedBalanceMinor": 1224575
+    }
+  },
+  {
+    "id": "cbe_cbebirr_received_001",
+    "description": "CBEBirr incoming transfer",
+    "sender": "CBEBirr",
+    "receivedAt": "2026-11-22T10:30:00Z",
+    "rawBody": "You have received ETB 300.00 from 2519****8888 on 22/11/2026 10:30. Trans ID: CB123456. Balance: ETB 1,500.00.",
+    "expected": {
+      "status": "parsed",
+      "provider": "cbe",
+      "category": "financial",
+      "messageType": "moneyReceived",
+      "direction": "incoming",
+      "amountMinor": 30000,
+      "currency": "ETB",
+      "counterpartyPhone": "2519****8888",
+      "reference": "CB123456",
+      "reportedBalanceMinor": 150000
+    }
+  }
+]

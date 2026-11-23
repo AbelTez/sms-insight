@@ -1,0 +1,76 @@
+[
+  {
+    "id": "ethio_balance_multi_001",
+    "description": "Multi-resource package balance check (data, voice, sms)",
+    "sender": "EthioTelecom",
+    "receivedAt": "2026-11-22T10:00:00Z",
+    "rawBody": "Dear customer, your remaining package balance is: 1,229 MB valid until 2026-11-25 23:59:59; 45 MIN valid until 2026-11-25 23:59:59; 30 SMS valid until 2026-11-25 23:59:59.",
+    "expected": {
+      "status": "parsed",
+      "provider": "ethioTelecom",
+      "category": "telecom",
+      "messageType": "packageBalance",
+      "packagesCount": 3,
+      "packages": [
+        {
+          "resourceType": "data",
+          "remainingAmount": 1229.0,
+          "unit": "MB"
+        },
+        {
+          "resourceType": "voice",
+          "remainingAmount": 45.0,
+          "unit": "MIN"
+        },
+        {
+          "resourceType": "sms",
+          "remainingAmount": 30.0,
+          "unit": "SMS"
+        }
+      ]
+    }
+  },
+  {
+    "id": "ethio_purchase_001",
+    "description": "Subscription to package",
+    "sender": "EthioTelecom",
+    "receivedAt": "2026-11-22T08:30:00Z",
+    "rawBody": "Dear customer, you have successfully subscribed to Daily 1GB Package for 35.00 Birr on 2026-11-22 08:30:00. Package expires on 2026-11-23 08:30:00.",
+    "expected": {
+      "status": "parsed",
+      "provider": "ethioTelecom",
+      "category": "telecom",
+      "messageType": "packagePurchased",
+      "packageName": "Daily 1GB Package",
+      "priceMinor": 3500
+    }
+  },
+  {
+    "id": "ethio_expired_001",
+    "description": "Package expired alert",
+    "sender": "EthioTelecom",
+    "receivedAt": "2026-11-22T18:00:00Z",
+    "rawBody": "Dear customer, your Daily 500MB internet package has expired on 2026-11-22 18:00:00.",
+    "expected": {
+      "status": "parsed",
+      "provider": "ethioTelecom",
+      "category": "telecom",
+      "messageType": "packageExpired",
+      "alertType": "expiry"
+    }
+  },
+  {
+    "id": "ethio_exhausted_001",
+    "description": "Package exhausted notification",
+    "sender": "EthioTelecom",
+    "receivedAt": "2026-11-22T19:15:00Z",
+    "rawBody": "Dear customer, your Internet package has been 100% used. You are now browsing from your main account balance. Please recharge or subscribe to a new package.",
+    "expected": {
+      "status": "parsed",
+      "provider": "ethioTelecom",
+      "category": "telecom",
+      "messageType": "packageExhausted",
+      "alertType": "exhausted"
+    }
+  }
+]
