@@ -88,7 +88,7 @@ class OutlineAction extends StatelessWidget {
                   style: AppText.sm.copyWith(fontWeight: FontWeight.w600, color: foreground),
                 ),
               ),
-              if (trailing != null) trailing!,
+              ?trailing,
             ],
           ),
         ),

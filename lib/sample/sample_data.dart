@@ -38,9 +38,12 @@ abstract final class SampleData {
       'Service charge of ETB 2.00 and VAT(15%) of ETB 0.30. Your Current Balance is '
       'ETB 42,110.20. Thank you for Banking with CBE!';
 
+  // Shaped like the real Ethio Telecom multi-resource balance template, so the
+  // archive and the import preview exercise the parser the way a device would.
   static const String _ethioBalanceSms =
-      'Your remaining balance: Internet 3.4GB expires 26/11/2026, Voice 87 min expires '
-      '28/11/2026, SMS 164 expires 15/12/2026. Dial *804# for more.';
+      'Dear customer, your remaining package balance is: 3.4 GB valid until '
+      '2026-11-26 23:59:59; 87 MIN valid until 2026-11-28 23:59:59; 164 SMS valid '
+      'until 2026-12-15 23:59:59.';
 
   static const String _promoSms =
       'Win big with the lucky draw! Dial *8994# to join and stand a chance to win '
@@ -142,6 +145,12 @@ abstract final class SampleData {
   /// Bundle sizes are known here because a purchase message stated them.
   /// Resources whose size was never stated carry a null [ResourceView.total]
   /// and render without a progress ring.
+  /// Bundle sizes are known here because a purchase message stated them.
+  /// Resources whose size was never stated carry a null [ResourceView.total]
+  /// and render without a progress ring.
+  ///
+  /// History entries are earlier reported readings. Nothing between them is
+  /// interpolated: the app only knows what a message said.
   static List<ResourceView> resources() => [
     ResourceView(
       id: 'r1',
@@ -152,6 +161,13 @@ abstract final class SampleData {
       unit: 'GB',
       expiresAt: _inDays(3, 23, 59),
       observedAt: _at(0, 7, 30),
+      sourceSms: _ethioBalanceSms,
+      history: [
+        ResourceObservation(observedAt: _at(0, 7, 30), remaining: 3.4),
+        ResourceObservation(observedAt: _at(1, 19, 12), remaining: 5.1),
+        ResourceObservation(observedAt: _at(2, 8, 40), remaining: 7.8),
+        ResourceObservation(observedAt: _at(4, 12, 0), remaining: 12),
+      ],
     ),
     ResourceView(
       id: 'r2',
@@ -162,6 +178,12 @@ abstract final class SampleData {
       unit: 'min',
       expiresAt: _inDays(5, 23, 59),
       observedAt: _at(0, 7, 30),
+      sourceSms: _ethioBalanceSms,
+      history: [
+        ResourceObservation(observedAt: _at(0, 7, 30), remaining: 87),
+        ResourceObservation(observedAt: _at(2, 18, 5), remaining: 124),
+        ResourceObservation(observedAt: _at(4, 9, 15), remaining: 150),
+      ],
     ),
     ResourceView(
       id: 'r3',
@@ -172,16 +194,26 @@ abstract final class SampleData {
       unit: 'SMS',
       expiresAt: _inDays(22, 23, 59),
       observedAt: _at(1, 21, 10),
+      sourceSms: _ethioBalanceSms,
+      history: [
+        ResourceObservation(observedAt: _at(1, 21, 10), remaining: 164),
+        ResourceObservation(observedAt: _at(5, 10, 0), remaining: 200),
+      ],
     ),
+    // No bundle size: only a balance message was ever seen for this one, so
+    // the ring has no denominator and must not invent one.
     ResourceView(
       id: 'r4',
       kind: ResourceKind.nightData,
-      name: 'Night Bundle 2GB',
+      name: 'Night Bundle',
       remaining: 0.6,
-      total: 2,
       unit: 'GB',
       expiresAt: _inDays(1, 6, 0),
       observedAt: _at(0, 5, 58),
+      sourceSms:
+          'Dear customer, your remaining package balance is: 0.6 GB valid until '
+          '2026-11-24 06:00:00.',
+      history: [ResourceObservation(observedAt: _at(0, 5, 58), remaining: 0.6)],
     ),
   ];
 
@@ -241,7 +273,7 @@ abstract final class SampleData {
     ),
     MessageView(
       id: 'm3',
-      sender: '251994',
+      sender: 'EthioTelecom',
       provider: 'Ethio Telecom',
       state: MessageParseState.parsed,
       category: 'Package',

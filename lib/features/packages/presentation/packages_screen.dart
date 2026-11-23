@@ -1,0 +1,140 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/formatting/formatters.dart';
+import '../../../shared/theme/app_icons.dart';
+import '../../../shared/theme/app_tokens.dart';
+import '../../../shared/theme/app_typography.dart';
+import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/progress_ring.dart';
+import '../../../shared/widgets/screen_header.dart';
+import '../../../shared/widgets/soft_banner.dart';
+import 'models/resource_view.dart';
+import 'widgets/resource_meta.dart';
+
+/// Every resource as its own card.
+///
+/// Balances are never merged across package instances, even when they share a
+/// name: one balance message can describe several bundles with different
+/// expiries.
+class PackagesScreen extends StatelessWidget {
+  const PackagesScreen({super.key, required this.resources, required this.onOpen});
+
+  final List<ResourceView> resources;
+  final ValueChanged<ResourceView> onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return ListView(
+      padding: const EdgeInsets.only(bottom: Gap.xl),
+      children: [
+        const ScreenHeader(title: 'Packages', subtitle: 'Ethio Telecom'),
+        if (resources.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
+            child: AppCard(
+              child: Center(
+                child: Text(
+                  'No package balances yet',
+                  style: AppText.sm.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
+            child: GridView.count(
+              crossAxisCount: 2,
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              mainAxisSpacing: Gap.md,
+              crossAxisSpacing: Gap.md,
+              childAspectRatio: 0.74,
+              children: [
+                for (final resource in resources)
+                  _ResourceCard(resource: resource, onTap: () => onOpen(resource)),
+              ],
+            ),
+          ),
+        const SizedBox(height: Gap.screen),
+        SoftBanner(
+          icon: AppIcons.info,
+          iconColor: theme.colorScheme.onSecondary,
+          background: theme.colorScheme.secondary,
+          title: "Amounts show what Ethio Telecom last reported by SMS. "
+              "Usage since then isn't tracked.",
+        ),
+      ],
+    );
+  }
+}
+
+class _ResourceCard extends StatelessWidget {
+  const _ResourceCard({required this.resource, required this.onTap});
+
+  final ResourceView resource;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final expiresAt = resource.expiresAt;
+
+    return AppCard(
+      onTap: onTap,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          ProgressRing(
+            fraction: resource.fraction,
+            size: 84,
+            child: Icon(resourceIcon(resource.kind), size: 24, color: theme.colorScheme.primary),
+          ),
+          const SizedBox(height: Gap.md),
+          // Scaled down rather than clipped: a five-figure MB balance is
+          // wider than a two-figure one.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(
+                  formatQuantity(resource.remaining),
+                  style: AppText.number(24, color: theme.colorScheme.onSurface),
+                ),
+                const SizedBox(width: 2),
+                Text(
+                  resource.unit,
+                  style: AppText.xs.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            resource.total != null
+                ? 'of ${formatQuantity(resource.total!)} ${resource.unit} · ${resource.kind.label}'
+                : '${resource.kind.label} · bundle size not reported',
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: AppText.xs.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: Gap.sm),
+          Text(
+            expiresAt != null ? formatDaysLeft(daysUntil(expiresAt)) : 'No expiry reported',
+            textAlign: TextAlign.center,
+            style: AppText.xxs.copyWith(
+              fontWeight: FontWeight.w700,
+              color: expiresAt != null
+                  ? expiryTone(theme, daysUntil(expiresAt))
+                  : theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

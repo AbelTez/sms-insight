@@ -10,6 +10,14 @@ enum ResourceKind {
   final String label;
 }
 
+/// One reading of a resource, as reported by a single message.
+class ResourceObservation {
+  const ResourceObservation({required this.observedAt, required this.remaining});
+
+  final DateTime observedAt;
+  final double remaining;
+}
+
 /// A telecom resource balance as the UI needs it.
 class ResourceView {
   const ResourceView({
@@ -21,6 +29,8 @@ class ResourceView {
     this.name,
     this.total,
     this.expiresAt,
+    this.history = const [],
+    this.sourceSms,
   });
 
   final String id;
@@ -41,6 +51,14 @@ class ResourceView {
   final double? total;
 
   final DateTime? expiresAt;
+
+  /// The message this balance was read from, shown on demand so the figure
+  /// can be checked against its source.
+  final String? sourceSms;
+
+  /// Past readings, newest first. Every entry came from a message; nothing
+  /// here is interpolated, because the app cannot see usage between reports.
+  final List<ResourceObservation> history;
 
   /// Fraction remaining, or null when the bundle size is unknown.
   double? get fraction {
