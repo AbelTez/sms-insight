@@ -36,6 +36,16 @@ class MessageSourcesScreen extends ConsumerWidget {
           title: 'Message sources',
           subtitle: 'Which senders count',
           onBack: onBack,
+          trailing: TextButton(
+            onPressed: () => _addByHand(context, ref),
+            child: Text(
+              'Add',
+              style: AppText.xs.copyWith(
+                fontWeight: FontWeight.w700,
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
         ),
         SoftBanner(
           icon: AppIcons.shieldCheck,
@@ -114,6 +124,118 @@ class MessageSourcesScreen extends ConsumerWidget {
     await ref
         .read(trustedSenderRepositoryProvider)
         .trust(address: entry.address, provider: provider);
+  }
+
+  /// Adds an address the user types in.
+  ///
+  /// Typed by hand on purpose: there is no contact picker, because a contact
+  /// name is something anyone can choose. Only the address decides anything.
+  Future<void> _addByHand(BuildContext context, WidgetRef ref) async {
+    final entry = await showDialog<({String address, ProviderType provider})>(
+      context: context,
+      builder: (context) => const _AddSourceDialog(),
+    );
+    if (entry == null) return;
+    await ref
+        .read(trustedSenderRepositoryProvider)
+        .trust(address: entry.address, provider: entry.provider);
+  }
+}
+
+/// Collects an address and who sends from it, warning when the address looks
+/// like somebody's phone rather than a provider's short code.
+class _AddSourceDialog extends StatefulWidget {
+  const _AddSourceDialog();
+
+  @override
+  State<_AddSourceDialog> createState() => _AddSourceDialogState();
+}
+
+class _AddSourceDialogState extends State<_AddSourceDialog> {
+  final TextEditingController _address = TextEditingController();
+  ProviderType? _provider;
+
+  @override
+  void dispose() {
+    _address.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final kind = ProviderDirectory.classify(_address.text);
+    final canSubmit = kind != SenderAddressKind.invalid && _provider != null;
+
+    return AlertDialog(
+      title: const Text('Add a source'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          TextField(
+            controller: _address,
+            autofocus: true,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Sender address',
+              hintText: '127, CBE, 8294',
+            ),
+          ),
+          if (kind == SenderAddressKind.personalNumber)
+            Padding(
+              padding: const EdgeInsets.only(top: Gap.md),
+              child: Text(
+                'This looks like a personal phone number rather than a '
+                'provider short code. Every message from it will be believed, '
+                'so only add it if you are certain your provider writes from '
+                'this number.',
+                style: AppText.xs.copyWith(height: 1.4, color: theme.tokens.warning),
+              ),
+            ),
+          const SizedBox(height: Gap.lg),
+          Text(
+            'Whose message wording does it use?',
+            style: AppText.xs.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+          RadioGroup<ProviderType>(
+            groupValue: _provider,
+            onChanged: (value) => setState(() => _provider = value),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final option in const [
+                  ProviderType.cbe,
+                  ProviderType.telebirr,
+                  ProviderType.ethioTelecom,
+                ])
+                  RadioListTile<ProviderType>(
+                    value: option,
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(_providerLabel(option), style: AppText.sm),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: canSubmit
+              ? () => Navigator.of(context).pop((
+                  address: _address.text,
+                  provider: _provider!,
+                ))
+              : null,
+          child: const Text('Add'),
+        ),
+      ],
+    );
   }
 }
 

@@ -16,6 +16,22 @@ enum ProviderConfidence {
   none,
 }
 
+/// What an address looks like, used to warn about trusting a risky one.
+enum SenderAddressKind {
+  /// Three to six digits: how providers normally send.
+  shortCode,
+
+  /// Letters, so a registered sender ID rather than a subscriber number.
+  alphanumericId,
+
+  /// Long enough to be somebody's phone. Trusting one of these means every
+  /// message from that number is believed, so it is worth a warning.
+  personalNumber,
+
+  /// Nothing usable.
+  invalid,
+}
+
 /// The outcome of identifying a message's provider.
 class ProviderIdentification {
   const ProviderIdentification(this.provider, this.confidence);
@@ -87,6 +103,21 @@ abstract final class ProviderDirectory {
   /// which address their own bank writes from. A user-added address is as
   /// verified as a built-in one, because both are claims about who sent the
   /// message rather than guesses from its wording.
+  /// Describes an address, so the user can be told when trusting one is
+  /// riskier than usual.
+  ///
+  /// This is advice, not enforcement: some institutions really do send from
+  /// long numbers, and refusing them outright would simply be wrong.
+  static SenderAddressKind classify(String? address) {
+    final normalized = normalizeSender(address);
+    if (normalized.isEmpty) return SenderAddressKind.invalid;
+    if (RegExp(r'[a-z]').hasMatch(normalized)) {
+      return SenderAddressKind.alphanumericId;
+    }
+    if (normalized.length <= 6) return SenderAddressKind.shortCode;
+    return SenderAddressKind.personalNumber;
+  }
+
   static ProviderIdentification identify(
     SmsMessage message, {
     Map<String, ProviderType> userSenders = const {},

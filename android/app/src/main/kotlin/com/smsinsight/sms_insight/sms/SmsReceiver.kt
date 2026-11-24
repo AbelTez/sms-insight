@@ -40,7 +40,15 @@ class SmsReceiver : BroadcastReceiver() {
         if (body.isBlank()) return
 
         val first = parts[0]
-        val sender = first.displayOriginatingAddress ?: first.originatingAddress
+        // The raw originating address is what the network delivered. The
+        // "display" variant can be derived from the message body for email
+        // gateway messages, which makes it partly sender-controlled, and this
+        // value decides whether the message is trusted.
+        //
+        // Contact names never appear here. Android reports an address, and
+        // this app has no contacts permission, so naming a contact "CBE"
+        // cannot make its messages look like the bank's.
+        val sender = first.originatingAddress ?: first.displayOriginatingAddress
         val receivedAt = if (first.timestampMillis > 0L) {
             first.timestampMillis
         } else {

@@ -84,6 +84,22 @@ void main() {
     });
   });
 
+  group('classifying an address', () {
+    test('tells provider short codes from personal numbers', () {
+      expect(ProviderDirectory.classify('127'), SenderAddressKind.shortCode);
+      expect(ProviderDirectory.classify('994'), SenderAddressKind.shortCode);
+      expect(ProviderDirectory.classify('+251 994'), SenderAddressKind.shortCode);
+      expect(ProviderDirectory.classify('CBE'), SenderAddressKind.alphanumericId);
+      expect(
+        ProviderDirectory.classify('+251911223344'),
+        SenderAddressKind.personalNumber,
+      );
+      expect(ProviderDirectory.classify('0911223344'), SenderAddressKind.personalNumber);
+      expect(ProviderDirectory.classify('  +  '), SenderAddressKind.invalid);
+      expect(ProviderDirectory.classify(null), SenderAddressKind.invalid);
+    });
+  });
+
   group('ParserRegistry provenance', () {
     final registry = ParserRegistry();
 

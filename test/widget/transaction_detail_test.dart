@@ -17,6 +17,7 @@ void main() {
     occurredAt: DateTime(2026, 11, 23, 9, 42),
     reference: 'CKN7H2LQ9P',
     parseState: ParseState.parsed,
+    senderAddress: '127',
     rawSms: 'Dear Customer, You have received ETB 4,500.00 from Abebe Kebede'
         '(2519****4521). Your transaction number is CKN7H2LQ9P.',
   );
@@ -104,6 +105,23 @@ void main() {
 
     expect(find.text('Unknown counterparty'), findsWidgets);
     expect(find.text('Partially parsed'), findsOneWidget);
+  });
+
+  testWidgets('shows the address the message came from', (tester) async {
+    await usePhoneSurface(tester);
+    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: received())));
+
+    // The one field not read out of the message body, so it is the evidence
+    // behind the record.
+    expect(find.text('Sent from'), findsOneWidget);
+    expect(find.text('127'), findsOneWidget);
+  });
+
+  testWidgets('says so when a record has no sender address', (tester) async {
+    await usePhoneSurface(tester);
+    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: bare())));
+
+    expect(find.text('No address'), findsOneWidget);
   });
 
   testWidgets('reveals the original SMS on demand', (tester) async {
