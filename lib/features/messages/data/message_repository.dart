@@ -1,0 +1,63 @@
+import 'package:drift/drift.dart' as drift;
+
+import '../../../core/database/app_database.dart';
+import '../../parsing/domain/parser_result.dart';
+import '../presentation/models/message_view.dart';
+
+/// Reads the original message archive.
+class MessageRepository {
+  MessageRepository(this._db);
+
+  final AppDatabase _db;
+
+  /// Newest first. Unrecognised messages are included by default: they are
+  /// kept deliberately, and hiding them would hide the templates the parsers
+  /// still need.
+  Stream<List<MessageView>> watchMessages({bool? recognizedOnly}) {
+    final query = _db.select(_db.messages)
+      ..orderBy([(row) => drift.OrderingTerm.desc(row.receivedAt)]);
+
+    if (recognizedOnly == true) {
+      query.where(
+        (row) => row.processingStatus.isInValues([ParseStatus.parsed, ParseStatus.partial]),
+      );
+    } else if (recognizedOnly == false) {
+      query.where(
+        (row) => row.processingStatus.isInValues([ParseStatus.unrecognized, ParseStatus.failed]),
+      );
+    }
+
+    return query.watch().map((rows) => rows.map(_toView).toList());
+  }
+
+  static MessageView _toView(Message message) {
+    return MessageView(
+      id: message.id,
+      // Only a received message has an address; anything else is shown as
+      // unknown rather than attributed to someone.
+      sender: message.sender ?? 'Unknown sender',
+      provider: switch (message.provider) {
+        ProviderType.cbe => 'CBE',
+        ProviderType.telebirr => 'Telebirr',
+        ProviderType.ethioTelecom => 'Ethio Telecom',
+        ProviderType.unknown => 'Unknown',
+      },
+      state: switch (message.processingStatus) {
+        ParseStatus.parsed => MessageParseState.parsed,
+        ParseStatus.partial => MessageParseState.partial,
+        // A failed parse is as unusable as an unrecognised one, and is
+        // presented the same way rather than implying partial success.
+        ParseStatus.unrecognized || ParseStatus.failed => MessageParseState.unrecognized,
+      },
+      category: switch (message.category) {
+        MessageCategory.financial => 'Transaction',
+        MessageCategory.telecom => 'Package',
+        MessageCategory.security => 'Security',
+        MessageCategory.promotional => 'Promotion',
+        MessageCategory.general || MessageCategory.unknown => 'Other',
+      },
+      receivedAt: message.receivedAt,
+      body: message.body,
+    );
+  }
+}

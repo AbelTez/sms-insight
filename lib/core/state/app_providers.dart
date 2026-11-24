@@ -1,0 +1,97 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../features/alerts/data/alert_repository.dart';
+import '../../features/alerts/presentation/models/alert_view.dart';
+import '../../features/ingestion/data/drift_message_store.dart';
+import '../../features/ingestion/domain/ingest_message_use_case.dart';
+import '../../features/messages/data/message_repository.dart';
+import '../../features/messages/presentation/models/message_view.dart';
+import '../../features/packages/data/package_repository.dart';
+import '../../features/settings/data/data_management_repository.dart';
+import '../../features/transactions/data/transaction_repository.dart';
+import '../../features/transactions/presentation/models/transaction_view.dart';
+import '../database/app_database.dart';
+
+/// The database, opened once for the app's lifetime.
+///
+/// Overridden in tests with an in-memory executor, which is why everything
+/// below depends on this provider rather than constructing a database.
+final appDatabaseProvider = Provider<AppDatabase>((ref) {
+  final database = AppDatabase();
+  ref.onDispose(database.close);
+  return database;
+});
+
+final transactionRepositoryProvider = Provider<TransactionRepository>(
+  (ref) => TransactionRepository(ref.watch(appDatabaseProvider)),
+);
+
+final packageRepositoryProvider = Provider<PackageRepository>(
+  (ref) => PackageRepository(ref.watch(appDatabaseProvider)),
+);
+
+final alertRepositoryProvider = Provider<AlertRepository>(
+  (ref) => AlertRepository(ref.watch(appDatabaseProvider)),
+);
+
+final messageRepositoryProvider = Provider<MessageRepository>(
+  (ref) => MessageRepository(ref.watch(appDatabaseProvider)),
+);
+
+final dataManagementRepositoryProvider = Provider<DataManagementRepository>(
+  (ref) => DataManagementRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// The one way a message becomes stored data.
+final ingestMessageProvider = Provider<IngestMessageUseCase>(
+  (ref) => IngestMessageUseCase(
+    store: DriftMessageStore(ref.watch(appDatabaseProvider)),
+  ),
+);
+
+/// What the transactions list is currently asking for.
+class TransactionQuery {
+  const TransactionQuery({this.kind, this.search = ''});
+
+  /// Null means every type.
+  final TxKind? kind;
+  final String search;
+
+  @override
+  bool operator ==(Object other) =>
+      other is TransactionQuery && other.kind == kind && other.search == search;
+
+  @override
+  int get hashCode => Object.hash(kind, search);
+}
+
+final transactionsProvider =
+    StreamProvider.family<TransactionPage, TransactionQuery>((ref, query) {
+      return ref
+          .watch(transactionRepositoryProvider)
+          .watchTransactions(kind: query.kind, search: query.search);
+    });
+
+/// The newest balance any message reported. Null until one does.
+final latestReportedBalanceProvider = StreamProvider<ReportedBalance?>(
+  (ref) => ref.watch(transactionRepositoryProvider).watchLatestReportedBalance(),
+);
+
+final resourcesProvider = StreamProvider<ResourcePage>(
+  (ref) => ref.watch(packageRepositoryProvider).watchResources(),
+);
+
+final alertsProvider = StreamProvider.family<List<AlertView>, bool>(
+  (ref, unreadOnly) =>
+      ref.watch(alertRepositoryProvider).watchAlerts(unreadOnly: unreadOnly),
+);
+
+final unreadAlertCountProvider = StreamProvider<int>(
+  (ref) => ref.watch(alertRepositoryProvider).watchUnreadCount(),
+);
+
+/// Null shows everything; true only recognised; false only unrecognised.
+final messagesProvider = StreamProvider.family<List<MessageView>, bool?>(
+  (ref, recognizedOnly) =>
+      ref.watch(messageRepositoryProvider).watchMessages(recognizedOnly: recognizedOnly),
+);
