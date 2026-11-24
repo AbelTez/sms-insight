@@ -25,6 +25,14 @@ dependencies:
   crypto: ^3.0.6
   intl: ^0.20.2
 
+# path_provider_android 2.3.x switched to package:jni, which compiles C through
+# CMake and therefore drags in the ~1 GB Android NDK. Nothing here needs native
+# code: drift's sqlite3 resolves a prebuilt library, and path_provider only
+# looks up a directory. The 2.2.x line does the same job in Kotlin, so this pin
+# removes the NDK from the build entirely. path_provider itself allows ^2.2.5.
+dependency_overrides:
+  path_provider_android: ">=2.2.5 <2.3.0"
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
