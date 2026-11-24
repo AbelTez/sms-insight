@@ -40,6 +40,7 @@ class MessageRepository {
         ProviderType.cbe => 'CBE',
         ProviderType.telebirr => 'Telebirr',
         ProviderType.ethioTelecom => 'Ethio Telecom',
+        ProviderType.boa => 'Bank of Abyssinia',
         ProviderType.unknown => 'Unknown',
       },
       state: switch (message.processingStatus) {

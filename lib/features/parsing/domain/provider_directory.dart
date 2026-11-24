@@ -64,6 +64,10 @@ abstract final class ProviderDirectory {
     ProviderType.cbe: {'cbe', 'cbebirr', 'commercialbankofethiopia'},
     ProviderType.telebirr: {'telebirr', '127'},
     ProviderType.ethioTelecom: {'ethiotelecom', 'ethiotel', '994', '804'},
+    // Bank of Abyssinia. Its short code is not confirmed here, so if messages
+    // arrive from a different address the user adds it in settings, where
+    // discovered senders are listed.
+    ProviderType.boa: {'boa', 'abyssinia', 'bankofabyssinia', '8397'},
   };
 
   /// Wording that suggests a provider when no sender address is available.
@@ -77,6 +81,7 @@ abstract final class ProviderDirectory {
     },
     ProviderType.telebirr: {'telebirr', 'e-money account'},
     ProviderType.ethioTelecom: {'ethio telecom', 'package balance', 'ethiotelecom'},
+    ProviderType.boa: {'bank of abyssinia', 'bankofabyssinia.com', 'boa mobile banking'},
   };
 
   /// Strips punctuation, spacing and the Ethiopian country code so that

@@ -1,5 +1,6 @@
 import '../../messages/domain/sms_message.dart';
 import 'parser_result.dart';
+import 'parsers/boa/boa_parser.dart';
 import 'parsers/cbe/cbe_parser.dart';
 import 'parsers/ethio_telecom/ethio_telecom_parser.dart';
 import 'parsers/telebirr/telebirr_parser.dart';
@@ -17,7 +18,12 @@ class ParserRegistry {
     if (customParsers != null) {
       _parsers.addAll(customParsers);
     } else {
-      _parsers.addAll([TelebirrParser(), CbeParser(), EthioTelecomParser()]);
+      _parsers.addAll([
+        TelebirrParser(),
+        CbeParser(),
+        EthioTelecomParser(),
+        BoaParser(),
+      ]);
     }
   }
 

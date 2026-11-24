@@ -186,6 +186,79 @@ void main() {
     });
   });
 
+  group('Bank of Abyssinia', () {
+    test('credit names the depositor and takes the receipt reference', () {
+      final result = parse(
+        'BoA',
+        'Dear CUSTOMER, your account 2*05 was credited with ETB 100.00 by '
+        'Cash Deposit-SAMPLE PERSON NAME. Available Balance:  ETB 25.96. '
+        'Receipt: https://cs.bankofabyssinia.com/slip/?trx=TT25059RG3VZ25605 '
+        'Feedback: https://cs.bankofabyssinia.com/cs/?trx=CTT25059RG3VZ '
+        'For help, call 8397 (24/7 Toll-Free). Bank of Abyssinia.',
+      );
+
+      expect(result.provider, ProviderType.boa);
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.incoming);
+      expect(tx.amountMinor, 10000);
+      expect(tx.reportedBalanceMinor, 2596);
+      expect(tx.counterpartyName, 'Cash Deposit-SAMPLE PERSON NAME');
+      // The receipt link, not the feedback link that follows it: the latter
+      // carries a different, prefixed id and would break deduplication.
+      expect(tx.reference, 'TT25059RG3VZ25605');
+      // The template states no transaction date.
+      expect(result.status, ParseStatus.partial);
+    });
+
+    test('debit invents no counterparty', () {
+      final result = parse(
+        'BoA',
+        'Dear CUSTOMER, your account 2*05 was debited with ETB 100.52. '
+        'Available Balance:  ETB 25.96. Receipt: '
+        'https://cs.bankofabyssinia.com/slip/?trx=FT250599YG9925605  '
+        'For help, call 8397 (24/7 Toll-Free). Bank of Abyssinia.',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.debit);
+      expect(tx.amountMinor, 10052);
+      expect(tx.counterpartyName, isNull);
+      expect(tx.reference, 'FT250599YG9925605');
+    });
+
+    test('reads a grouped balance and tidy spacing around the name', () {
+      final result = parse(
+        'BoA',
+        'Dear Customer, your account 2*05 was credited with ETB 5.00 by  '
+        'Samplename . Available Balance: ETB 34,092.98.\n'
+        'Receipt: https://cs.bankofabyssinia.com/slip/?trx=FT26181KW6PR10104',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.amountMinor, 500);
+      expect(tx.reportedBalanceMinor, 3409298);
+      expect(tx.counterpartyName, 'Samplename');
+    });
+
+    test('an activation code is a security notice, not money', () {
+      final result = parse(
+        'BoA',
+        'Dear Customer,\n\nYour Mobile banking app has been reset. Activate '
+        'your BoA Mobile Banking app now using activation code 020176. '
+        'Download the app through the following links:\n\nAndroid : '
+        'https://play.google.com/store/apps/details?id=com.boa.boaMobileBanking'
+        '\n\nContact us on 8397(Toll-free line). Bank of Abyssinia the choice '
+        'for all',
+      );
+
+      expect(result.category, MessageCategory.security);
+      expect(result.messageType, MessageType.securityAlert);
+      expect(result.alert, isNotNull);
+      // The activation code must never be mistaken for an amount.
+      expect(result.transaction, isNull);
+    });
+  });
+
   group('Telebirr', () {
     test('package purchase with a double-spaced reference', () {
       final result = parse(

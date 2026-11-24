@@ -11,12 +11,18 @@ void main() {
   });
 
   group('ParserRegistry', () {
-    test('contains default 3 providers', () {
-      expect(registry.parsers.length, 3);
+    test('registers a parser for every supported provider', () {
       final providers = registry.parsers.map((p) => p.provider).toList();
       expect(providers, contains(ProviderType.telebirr));
       expect(providers, contains(ProviderType.cbe));
       expect(providers, contains(ProviderType.ethioTelecom));
+      expect(providers, contains(ProviderType.boa));
+      // Asserted against the enum rather than a number, so adding a provider
+      // without its parser fails here instead of silently going unparsed.
+      expect(
+        providers.toSet(),
+        ProviderType.values.toSet()..remove(ProviderType.unknown),
+      );
     });
 
     test('routes telebirr message correctly', () {

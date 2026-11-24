@@ -10,6 +10,7 @@ enum ProviderType {
   cbe,
   telebirr,
   ethioTelecom,
+  boa,
   unknown;
 
   static ProviderType fromString(String? value) {
@@ -25,6 +26,9 @@ enum ProviderType {
         lower == 'ethiotelecom' ||
         lower.contains('ethio')) {
       return ProviderType.ethioTelecom;
+    }
+    if (lower == 'boa' || lower.contains('abyssinia')) {
+      return ProviderType.boa;
     }
     return ProviderType.unknown;
   }

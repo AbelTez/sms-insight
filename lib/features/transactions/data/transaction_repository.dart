@@ -164,6 +164,7 @@ String _providerLabel(ProviderType provider) {
     ProviderType.cbe => 'CBE',
     ProviderType.telebirr => 'Telebirr',
     ProviderType.ethioTelecom => 'Ethio Telecom',
+    ProviderType.boa => 'Bank of Abyssinia',
     ProviderType.unknown => 'Unknown provider',
   };
 }
