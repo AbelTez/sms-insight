@@ -9,6 +9,7 @@ import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/packages/presentation/models/resource_view.dart';
 import '../features/packages/presentation/packages_screen.dart';
 import '../features/packages/presentation/resource_detail_screen.dart';
+import '../features/settings/presentation/message_sources_screen.dart';
 import '../features/settings/presentation/settings_screen.dart';
 import '../features/shell/presentation/app_shell.dart';
 import '../features/transactions/presentation/models/transaction_view.dart';
@@ -27,6 +28,7 @@ abstract final class Routes {
   static const alerts = '/alerts';
   static const settings = '/settings';
   static const messages = '/messages';
+  static const messageSources = '/settings/sources';
   static const import = '/import';
 }
 
@@ -104,6 +106,7 @@ GoRouter createRouter() {
                 path: Routes.settings,
                 builder: (context, state) => SettingsScreen(
                   onOpenMessages: () => context.push(Routes.messages),
+                  onOpenSources: () => context.push(Routes.messageSources),
                 ),
               ),
             ],
@@ -136,6 +139,14 @@ GoRouter createRouter() {
         path: Routes.messages,
         builder: (context, state) => Scaffold(
           body: SafeArea(child: MessagesScreen(onBack: () => context.pop())),
+        ),
+      ),
+      GoRoute(
+        path: Routes.messageSources,
+        builder: (context, state) => Scaffold(
+          body: SafeArea(
+            child: MessageSourcesScreen(onBack: () => context.pop()),
+          ),
         ),
       ),
       GoRoute(

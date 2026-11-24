@@ -4009,6 +4009,329 @@ class ParseAttemptsCompanion extends UpdateCompanion<ParseAttempt> {
   }
 }
 
+class $TrustedSendersTable extends TrustedSenders
+    with TableInfo<$TrustedSendersTable, TrustedSender> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TrustedSendersTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _addressMeta = const VerificationMeta(
+    'address',
+  );
+  @override
+  late final GeneratedColumn<String> address = GeneratedColumn<String>(
+    'address',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<ProviderType, String> provider =
+      GeneratedColumn<String>(
+        'provider',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<ProviderType>($TrustedSendersTable.$converterprovider);
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime, int> createdAt =
+      GeneratedColumn<int>(
+        'created_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+      ).withConverter<DateTime>($TrustedSendersTable.$convertercreatedAt);
+  @override
+  List<GeneratedColumn> get $columns => [address, provider, label, createdAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'trusted_senders';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TrustedSender> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('address')) {
+      context.handle(
+        _addressMeta,
+        address.isAcceptableOrUnknown(data['address']!, _addressMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_addressMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {address};
+  @override
+  TrustedSender map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TrustedSender(
+      address: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}address'],
+      )!,
+      provider: $TrustedSendersTable.$converterprovider.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}provider'],
+        )!,
+      ),
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+      createdAt: $TrustedSendersTable.$convertercreatedAt.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}created_at'],
+        )!,
+      ),
+    );
+  }
+
+  @override
+  $TrustedSendersTable createAlias(String alias) {
+    return $TrustedSendersTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<ProviderType, String, String> $converterprovider =
+      const EnumNameConverter<ProviderType>(ProviderType.values);
+  static TypeConverter<DateTime, int> $convertercreatedAt =
+      const DateTimeMillisConverter();
+}
+
+class TrustedSender extends DataClass implements Insertable<TrustedSender> {
+  /// The normalised address. Primary key, so adding a known sender twice is
+  /// simply an update.
+  final String address;
+  final ProviderType provider;
+
+  /// What the user called it, for the list in settings.
+  final String? label;
+  final DateTime createdAt;
+  const TrustedSender({
+    required this.address,
+    required this.provider,
+    this.label,
+    required this.createdAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['address'] = Variable<String>(address);
+    {
+      map['provider'] = Variable<String>(
+        $TrustedSendersTable.$converterprovider.toSql(provider),
+      );
+    }
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    {
+      map['created_at'] = Variable<int>(
+        $TrustedSendersTable.$convertercreatedAt.toSql(createdAt),
+      );
+    }
+    return map;
+  }
+
+  TrustedSendersCompanion toCompanion(bool nullToAbsent) {
+    return TrustedSendersCompanion(
+      address: Value(address),
+      provider: Value(provider),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+      createdAt: Value(createdAt),
+    );
+  }
+
+  factory TrustedSender.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TrustedSender(
+      address: serializer.fromJson<String>(json['address']),
+      provider: $TrustedSendersTable.$converterprovider.fromJson(
+        serializer.fromJson<String>(json['provider']),
+      ),
+      label: serializer.fromJson<String?>(json['label']),
+      createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'address': serializer.toJson<String>(address),
+      'provider': serializer.toJson<String>(
+        $TrustedSendersTable.$converterprovider.toJson(provider),
+      ),
+      'label': serializer.toJson<String?>(label),
+      'createdAt': serializer.toJson<DateTime>(createdAt),
+    };
+  }
+
+  TrustedSender copyWith({
+    String? address,
+    ProviderType? provider,
+    Value<String?> label = const Value.absent(),
+    DateTime? createdAt,
+  }) => TrustedSender(
+    address: address ?? this.address,
+    provider: provider ?? this.provider,
+    label: label.present ? label.value : this.label,
+    createdAt: createdAt ?? this.createdAt,
+  );
+  TrustedSender copyWithCompanion(TrustedSendersCompanion data) {
+    return TrustedSender(
+      address: data.address.present ? data.address.value : this.address,
+      provider: data.provider.present ? data.provider.value : this.provider,
+      label: data.label.present ? data.label.value : this.label,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrustedSender(')
+          ..write('address: $address, ')
+          ..write('provider: $provider, ')
+          ..write('label: $label, ')
+          ..write('createdAt: $createdAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(address, provider, label, createdAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TrustedSender &&
+          other.address == this.address &&
+          other.provider == this.provider &&
+          other.label == this.label &&
+          other.createdAt == this.createdAt);
+}
+
+class TrustedSendersCompanion extends UpdateCompanion<TrustedSender> {
+  final Value<String> address;
+  final Value<ProviderType> provider;
+  final Value<String?> label;
+  final Value<DateTime> createdAt;
+  final Value<int> rowid;
+  const TrustedSendersCompanion({
+    this.address = const Value.absent(),
+    this.provider = const Value.absent(),
+    this.label = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TrustedSendersCompanion.insert({
+    required String address,
+    required ProviderType provider,
+    this.label = const Value.absent(),
+    required DateTime createdAt,
+    this.rowid = const Value.absent(),
+  }) : address = Value(address),
+       provider = Value(provider),
+       createdAt = Value(createdAt);
+  static Insertable<TrustedSender> custom({
+    Expression<String>? address,
+    Expression<String>? provider,
+    Expression<String>? label,
+    Expression<int>? createdAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (address != null) 'address': address,
+      if (provider != null) 'provider': provider,
+      if (label != null) 'label': label,
+      if (createdAt != null) 'created_at': createdAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TrustedSendersCompanion copyWith({
+    Value<String>? address,
+    Value<ProviderType>? provider,
+    Value<String?>? label,
+    Value<DateTime>? createdAt,
+    Value<int>? rowid,
+  }) {
+    return TrustedSendersCompanion(
+      address: address ?? this.address,
+      provider: provider ?? this.provider,
+      label: label ?? this.label,
+      createdAt: createdAt ?? this.createdAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (address.present) {
+      map['address'] = Variable<String>(address.value);
+    }
+    if (provider.present) {
+      map['provider'] = Variable<String>(
+        $TrustedSendersTable.$converterprovider.toSql(provider.value),
+      );
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(
+        $TrustedSendersTable.$convertercreatedAt.toSql(createdAt.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TrustedSendersCompanion(')
+          ..write('address: $address, ')
+          ..write('provider: $provider, ')
+          ..write('label: $label, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4022,6 +4345,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   );
   late final $AlertsTable alerts = $AlertsTable(this);
   late final $ParseAttemptsTable parseAttempts = $ParseAttemptsTable(this);
+  late final $TrustedSendersTable trustedSenders = $TrustedSendersTable(this);
   late final Index idxMessagesReceivedAt = Index(
     'idx_messages_received_at',
     'CREATE INDEX idx_messages_received_at ON messages (received_at)',
@@ -4066,6 +4390,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     'idx_parse_attempts_message',
     'CREATE INDEX idx_parse_attempts_message ON parse_attempts (message_id)',
   );
+  late final Index idxTrustedSendersProvider = Index(
+    'idx_trusted_senders_provider',
+    'CREATE INDEX idx_trusted_senders_provider ON trusted_senders (provider)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4077,6 +4405,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     packageBalances,
     alerts,
     parseAttempts,
+    trustedSenders,
     idxMessagesReceivedAt,
     idxMessagesProviderCategory,
     idxMessagesProcessingStatus,
@@ -4088,6 +4417,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     idxPackageBalancesExpiry,
     idxAlertsUnread,
     idxParseAttemptsMessage,
+    idxTrustedSendersProvider,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -7084,6 +7414,200 @@ typedef $$ParseAttemptsTableProcessedTableManager =
       ParseAttempt,
       PrefetchHooks Function({bool messageId})
     >;
+typedef $$TrustedSendersTableCreateCompanionBuilder =
+    TrustedSendersCompanion Function({
+      required String address,
+      required ProviderType provider,
+      Value<String?> label,
+      required DateTime createdAt,
+      Value<int> rowid,
+    });
+typedef $$TrustedSendersTableUpdateCompanionBuilder =
+    TrustedSendersCompanion Function({
+      Value<String> address,
+      Value<ProviderType> provider,
+      Value<String?> label,
+      Value<DateTime> createdAt,
+      Value<int> rowid,
+    });
+
+class $$TrustedSendersTableFilterComposer
+    extends Composer<_$AppDatabase, $TrustedSendersTable> {
+  $$TrustedSendersTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get address => $composableBuilder(
+    column: $table.address,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ProviderType, ProviderType, String>
+  get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DateTime, DateTime, int> get createdAt =>
+      $composableBuilder(
+        column: $table.createdAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $$TrustedSendersTableOrderingComposer
+    extends Composer<_$AppDatabase, $TrustedSendersTable> {
+  $$TrustedSendersTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get address => $composableBuilder(
+    column: $table.address,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get provider => $composableBuilder(
+    column: $table.provider,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TrustedSendersTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TrustedSendersTable> {
+  $$TrustedSendersTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get address =>
+      $composableBuilder(column: $table.address, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ProviderType, String> get provider =>
+      $composableBuilder(column: $table.provider, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DateTime, int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+}
+
+class $$TrustedSendersTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TrustedSendersTable,
+          TrustedSender,
+          $$TrustedSendersTableFilterComposer,
+          $$TrustedSendersTableOrderingComposer,
+          $$TrustedSendersTableAnnotationComposer,
+          $$TrustedSendersTableCreateCompanionBuilder,
+          $$TrustedSendersTableUpdateCompanionBuilder,
+          (
+            TrustedSender,
+            BaseReferences<_$AppDatabase, $TrustedSendersTable, TrustedSender>,
+          ),
+          TrustedSender,
+          PrefetchHooks Function()
+        > {
+  $$TrustedSendersTableTableManager(
+    _$AppDatabase db,
+    $TrustedSendersTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TrustedSendersTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TrustedSendersTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TrustedSendersTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> address = const Value.absent(),
+                Value<ProviderType> provider = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<DateTime> createdAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TrustedSendersCompanion(
+                address: address,
+                provider: provider,
+                label: label,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String address,
+                required ProviderType provider,
+                Value<String?> label = const Value.absent(),
+                required DateTime createdAt,
+                Value<int> rowid = const Value.absent(),
+              }) => TrustedSendersCompanion.insert(
+                address: address,
+                provider: provider,
+                label: label,
+                createdAt: createdAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$TrustedSendersTable, TrustedSender>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $TrustedSendersTable,
+                    TrustedSender
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TrustedSendersTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TrustedSendersTable,
+      TrustedSender,
+      $$TrustedSendersTableFilterComposer,
+      $$TrustedSendersTableOrderingComposer,
+      $$TrustedSendersTableAnnotationComposer,
+      $$TrustedSendersTableCreateCompanionBuilder,
+      $$TrustedSendersTableUpdateCompanionBuilder,
+      (
+        TrustedSender,
+        BaseReferences<_$AppDatabase, $TrustedSendersTable, TrustedSender>,
+      ),
+      TrustedSender,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7100,4 +7624,6 @@ class $AppDatabaseManager {
       $$AlertsTableTableManager(_db, _db.alerts);
   $$ParseAttemptsTableTableManager get parseAttempts =>
       $$ParseAttemptsTableTableManager(_db, _db.parseAttempts);
+  $$TrustedSendersTableTableManager get trustedSenders =>
+      $$TrustedSendersTableTableManager(_db, _db.trustedSenders);
 }

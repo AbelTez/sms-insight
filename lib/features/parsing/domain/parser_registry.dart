@@ -52,8 +52,17 @@ class ParserRegistry {
 
   /// Identifies the provider, parses, and stamps the result with its
   /// provenance.
-  ParseResult parse(SmsMessage message) {
-    final identification = ProviderDirectory.identify(message);
+  ///
+  /// [trustedSenders] are the addresses the user has vouched for, mapped to
+  /// their provider; they are treated exactly like built-in addresses.
+  ParseResult parse(
+    SmsMessage message, {
+    Map<String, ProviderType> trustedSenders = const {},
+  }) {
+    final identification = ProviderDirectory.identify(
+      message,
+      userSenders: trustedSenders,
+    );
 
     // A verified address decides the parser outright. Without this, a message
     // whose body merely mentions another provider could be routed by wording

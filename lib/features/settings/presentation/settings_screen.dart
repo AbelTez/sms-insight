@@ -19,9 +19,14 @@ import '../../../shared/widgets/soft_banner.dart';
 /// stored preferences once persistence exists, and the rows that open their
 /// own screens say so rather than silently doing nothing.
 class SettingsScreen extends ConsumerStatefulWidget {
-  const SettingsScreen({super.key, required this.onOpenMessages});
+  const SettingsScreen({
+    super.key,
+    required this.onOpenMessages,
+    required this.onOpenSources,
+  });
 
   final VoidCallback onOpenMessages;
+  final VoidCallback onOpenSources;
 
   @override
   ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
@@ -211,9 +216,9 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             children: [
               _SettingsRow(
                 icon: AppIcons.provider,
-                label: 'Providers',
-                subtitle: 'CBE, Telebirr, Ethio Telecom',
-                onTap: () => _notYet('Per-provider settings are not built yet.'),
+                label: 'Message sources',
+                subtitle: 'Which senders count towards your history',
+                onTap: widget.onOpenSources,
                 trailing: const _Chevron(),
               ),
               _SettingsRow(

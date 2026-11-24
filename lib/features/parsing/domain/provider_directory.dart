@@ -72,12 +72,31 @@ abstract final class ProviderDirectory {
     if (compact.length > 3 && compact.startsWith('251')) {
       return compact.substring(3);
     }
+    // A local-format number written with a trunk zero is the same address.
+    if (compact.length > 3 && compact.startsWith('0')) {
+      return compact.substring(1);
+    }
     return compact;
   }
 
-  static ProviderIdentification identify(SmsMessage message) {
+  /// Identifies the provider behind a message.
+  ///
+  /// [userSenders] maps normalised addresses the user has vouched for to their
+  /// provider, and is consulted before the built-in list: the built-in list
+  /// cannot know every short code a provider uses, and the user does know
+  /// which address their own bank writes from. A user-added address is as
+  /// verified as a built-in one, because both are claims about who sent the
+  /// message rather than guesses from its wording.
+  static ProviderIdentification identify(
+    SmsMessage message, {
+    Map<String, ProviderType> userSenders = const {},
+  }) {
     final sender = normalizeSender(message.sender);
     if (sender.isNotEmpty) {
+      final userProvider = userSenders[sender];
+      if (userProvider != null) {
+        return ProviderIdentification(userProvider, ProviderConfidence.verifiedSender);
+      }
       for (final entry in senderAddresses.entries) {
         if (entry.value.contains(sender)) {
           return ProviderIdentification(entry.key, ProviderConfidence.verifiedSender);

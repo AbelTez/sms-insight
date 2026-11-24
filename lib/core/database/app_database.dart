@@ -14,18 +14,28 @@ import 'converters.dart';
 import 'tables/alert_tables.dart';
 import 'tables/message_tables.dart';
 import 'tables/package_tables.dart';
+import 'tables/sender_tables.dart';
 import 'tables/transaction_tables.dart';
 
 export 'tables/alert_tables.dart';
 export 'tables/message_tables.dart';
 export 'tables/package_tables.dart';
+export 'tables/sender_tables.dart';
 export 'tables/transaction_tables.dart';
 
 part 'app_database.g.dart';
 
 /// The local database. Everything the app knows lives here, on the device.
 @DriftDatabase(
-  tables: [Messages, Transactions, PackageInstances, PackageBalances, Alerts, ParseAttempts],
+  tables: [
+    Messages,
+    Transactions,
+    PackageInstances,
+    PackageBalances,
+    Alerts,
+    ParseAttempts,
+    TrustedSenders,
+  ],
 )
 class AppDatabase extends _$AppDatabase {
   /// Opens the on-device database.
@@ -35,10 +45,18 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.withExecutor(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (m, from, to) async {
+      // 2 adds user-managed trusted senders. Existing rows are untouched:
+      // nothing about stored messages changes, only which future senders
+      // count as verified.
+      if (from < 2) {
+        await m.createTable(trustedSenders);
+      }
+    },
     beforeOpen: (details) async {
       // Off by default in SQLite, and the derived tables rely on it: deleting
       // a message must take its transactions, balances and alerts with it, or

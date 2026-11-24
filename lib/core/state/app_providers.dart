@@ -11,6 +11,7 @@ import '../../features/messages/data/message_repository.dart';
 import '../../features/messages/presentation/models/message_view.dart';
 import '../../features/packages/data/package_repository.dart';
 import '../../features/settings/data/data_management_repository.dart';
+import '../../features/settings/data/trusted_sender_repository.dart';
 import '../../features/transactions/data/transaction_repository.dart';
 import '../../features/transactions/presentation/models/transaction_view.dart';
 import '../database/app_database.dart';
@@ -45,10 +46,26 @@ final dataManagementRepositoryProvider = Provider<DataManagementRepository>(
   (ref) => DataManagementRepository(ref.watch(appDatabaseProvider)),
 );
 
+final trustedSenderRepositoryProvider = Provider<TrustedSenderRepository>(
+  (ref) => TrustedSenderRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// Addresses the user has vouched for, and their provider.
+final trustedSendersProvider = StreamProvider<List<TrustedSenderEntry>>(
+  (ref) => ref.watch(trustedSenderRepositoryProvider).watchTrusted(),
+);
+
+/// Addresses that have written to this phone but match no rule.
+final unknownSendersProvider = StreamProvider<List<UnknownSenderEntry>>(
+  (ref) => ref.watch(trustedSenderRepositoryProvider).watchUnknownSenders(),
+);
+
 /// The one way a message becomes stored data.
 final ingestMessageProvider = Provider<IngestMessageUseCase>(
   (ref) => IngestMessageUseCase(
     store: DriftMessageStore(ref.watch(appDatabaseProvider)),
+    // Read on each message, so trusting an address takes effect immediately.
+    trustedSenders: ref.watch(trustedSenderRepositoryProvider).lookup,
   ),
 );
 
