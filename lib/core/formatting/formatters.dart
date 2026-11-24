@@ -19,10 +19,14 @@ final DateFormat _timeOfDay = DateFormat('h:mm a');
 final DateFormat _dayAndTime = DateFormat('d MMM, h:mm a');
 final DateFormat _fullStamp = DateFormat('d MMM yyyy, h:mm a');
 
-/// Relative stamps matching the design's copy: "Today, 09:42",
-/// "Yesterday, 18:03", "21 Nov, 10:05".
-String formatSmsDate(DateTime when, {DateTime? now}) {
-  final reference = now ?? DateTime.now();
+/// Relative stamps: "Today, 9:42 AM", "Yesterday, 6:03 PM", "21 Nov, 10:05 AM".
+///
+/// Timestamps are stored as UTC instants, so everything is converted to the
+/// phone's zone before it is read. Without that, a message received at 1 AM
+/// in Addis shows as the previous evening.
+String formatSmsDate(DateTime utcOrLocal, {DateTime? now}) {
+  final when = utcOrLocal.toLocal();
+  final reference = (now ?? DateTime.now()).toLocal();
   final day = DateTime(when.year, when.month, when.day);
   final today = DateTime(reference.year, reference.month, reference.day);
   final difference = today.difference(day).inDays;
@@ -34,7 +38,7 @@ String formatSmsDate(DateTime when, {DateTime? now}) {
 }
 
 /// Absolute stamp used for expiry, where ambiguity is not acceptable.
-String formatExpiry(DateTime when) => _fullStamp.format(when);
+String formatExpiry(DateTime when) => _fullStamp.format(when.toLocal());
 
 /// Whole days until [when], rounded up, so "expires in 1 day" covers anything
 /// still live today.
@@ -51,8 +55,8 @@ String formatDaysLeft(int days) {
 
 final DateFormat _headerDate = DateFormat('EEEE, d MMMM');
 
-String formatHeaderDate(DateTime when) => _headerDate.format(when);
+String formatHeaderDate(DateTime when) => _headerDate.format(when.toLocal());
 
 final DateFormat _monthLabel = DateFormat('MMMM yyyy');
 
-String formatMonthLabel(DateTime when) => _monthLabel.format(when);
+String formatMonthLabel(DateTime when) => _monthLabel.format(when.toLocal());

@@ -20,13 +20,13 @@ void main() {
 
     test('parseDateTime handles ISO and Ethiopian banking formats', () {
       final isoDate = NormalizationUtils.parseDateTime('2026-11-20 14:30:15');
-      expect(isoDate, DateTime.utc(2026, 11, 20, 14, 30, 15));
+      expect(isoDate, DateTime(2026, 11, 20, 14, 30, 15));
 
       final dmyDateWithAt = NormalizationUtils.parseDateTime('22/11/2026 at 11:20:45');
-      expect(dmyDateWithAt, DateTime.utc(2026, 11, 22, 11, 20, 45));
+      expect(dmyDateWithAt, DateTime(2026, 11, 22, 11, 20, 45));
 
       final dmyDate = NormalizationUtils.parseDateTime('22/11/2026 10:30');
-      expect(dmyDate, DateTime.utc(2026, 11, 22, 10, 30, 0));
+      expect(dmyDate, DateTime(2026, 11, 22, 10, 30, 0));
     });
 
     test('maskPhoneNumber keeps existing masking or masks middle digits', () {

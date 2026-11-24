@@ -65,7 +65,7 @@ void main() {
       expect(tx.counterpartyName, 'ABEBE BIKILA');
       expect(tx.reference, 'FT26326ABC12');
       expect(tx.reportedBalanceMinor, 1545075); // 15,450.75 ETB
-      expect(tx.transactionAt, DateTime.utc(2026, 11, 22, 11, 20, 45));
+      expect(tx.transactionAt, DateTime(2026, 11, 22, 11, 20, 45));
     });
 
     test('parses debited transfer with service charge (cbe_debited_transfer_001)', () {

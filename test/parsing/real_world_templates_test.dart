@@ -46,7 +46,7 @@ void main() {
       expect(tx.counterpartyPhone, '2519****4521');
       expect(tx.reference, 'CKN7H2LQ9P');
       expect(tx.reportedBalanceMinor, 1823050);
-      expect(tx.transactionAt, DateTime.utc(2026, 11, 23, 9, 42, 11));
+      expect(tx.transactionAt, DateTime(2026, 11, 23, 9, 42, 11));
       // Nothing was taken on top of an incoming transfer.
       expect(tx.totalDebitMinor, isNull);
       expect(result.mayEnterAnalytics, isTrue);
@@ -115,7 +115,7 @@ void main() {
       expect(tx.counterpartyName, 'Shoa Supermarket');
       expect(tx.reference, 'FT26327P0QZ4');
       expect(tx.reportedBalanceMinor, 4446250);
-      expect(tx.transactionAt, DateTime.utc(2026, 11, 22, 13, 20));
+      expect(tx.transactionAt, DateTime(2026, 11, 22, 13, 20));
       // No charge was stated, so no total may be claimed.
       expect(tx.feeMinor, isNull);
       expect(tx.totalDebitMinor, isNull);
@@ -137,7 +137,7 @@ void main() {
       expect(tx.amountMinor, 1200000);
       expect(tx.counterpartyName, 'Hanna Girma');
       expect(tx.reportedBalanceMinor, 4532790);
-      expect(tx.transactionAt, DateTime.utc(2026, 11, 21, 10, 5));
+      expect(tx.transactionAt, DateTime(2026, 11, 21, 10, 5));
     });
   });
 

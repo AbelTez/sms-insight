@@ -54,7 +54,7 @@ void main() {
       final dataPkg = packages.firstWhere((p) => p.resourceType == ResourceType.data);
       expect(dataPkg.remainingAmount, 1229.0);
       expect(dataPkg.unit, 'MB');
-      expect(dataPkg.expiresAt, DateTime.utc(2026, 11, 25, 23, 59, 59));
+      expect(dataPkg.expiresAt, DateTime(2026, 11, 25, 23, 59, 59));
 
       final voicePkg = packages.firstWhere((p) => p.resourceType == ResourceType.voice);
       expect(voicePkg.remainingAmount, 45.0);
@@ -84,7 +84,7 @@ void main() {
       expect(result.packages.first.packageName, 'Daily 1GB Package');
       expect(result.packages.first.remainingAmount, 1.0);
       expect(result.packages.first.unit, 'GB');
-      expect(result.packages.first.expiresAt, DateTime.utc(2026, 11, 23, 8, 30, 0));
+      expect(result.packages.first.expiresAt, DateTime(2026, 11, 23, 8, 30, 0));
     });
 
     test('parses package expired alert (ethio_expired_001)', () {

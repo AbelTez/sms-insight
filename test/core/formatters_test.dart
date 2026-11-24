@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart';
 import 'package:sms_insight/core/formatting/formatters.dart';
 
 void main() {
@@ -37,6 +38,36 @@ void main() {
 
     test('includes the year for older messages', () {
       expect(formatSmsDate(DateTime(2025, 12, 1, 8, 0), now: now), '1 Dec 2025, 8:00 AM');
+    });
+  });
+
+  group('time zones', () {
+    // Instants are stored as UTC. On a phone east of Greenwich a message
+    // received late in the UTC evening belongs to the next local day, and
+    // rendering the UTC wall clock showed it hours in the past, on the wrong
+    // date. Written zone-independently so it holds wherever it runs.
+    test('renders a stored UTC instant on the phone clock', () {
+      final instant = DateTime.utc(2026, 11, 24, 22, 40);
+      final local = instant.toLocal();
+
+      expect(
+        formatSmsDate(instant, now: local),
+        'Today, ${DateFormat('h:mm a').format(local)}',
+      );
+    });
+
+    test('expiry is stated on the phone clock too', () {
+      final instant = DateTime.utc(2026, 11, 26, 20, 59);
+
+      expect(
+        formatExpiry(instant),
+        DateFormat('d MMM yyyy, h:mm a').format(instant.toLocal()),
+      );
+    });
+
+    test('a local time is left alone', () {
+      final local = DateTime(2026, 11, 25, 9, 42);
+      expect(formatSmsDate(local, now: local), 'Today, 9:42 AM');
     });
   });
 

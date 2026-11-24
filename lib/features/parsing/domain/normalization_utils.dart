@@ -63,7 +63,10 @@ class NormalizationUtils {
       final hour = isoMatch.group(4) != null ? int.parse(isoMatch.group(4)!) : 0;
       final minute = isoMatch.group(5) != null ? int.parse(isoMatch.group(5)!) : 0;
       final second = isoMatch.group(6) != null ? int.parse(isoMatch.group(6)!) : 0;
-      return DateTime.utc(year, month, day, hour, minute, second);
+      // Local, not UTC: providers write the time where the customer is, with
+      // no zone marker. Treating it as UTC would shift every transaction by
+      // the offset once it is displayed.
+      return DateTime(year, month, day, hour, minute, second);
     }
 
     // Try Ethiopian Bank format: DD/MM/YYYY HH:mm:ss or DD/MM/YYYY HH:mm
@@ -78,7 +81,7 @@ class NormalizationUtils {
       final hour = dmyMatch.group(4) != null ? int.parse(dmyMatch.group(4)!) : 0;
       final minute = dmyMatch.group(5) != null ? int.parse(dmyMatch.group(5)!) : 0;
       final second = dmyMatch.group(6) != null ? int.parse(dmyMatch.group(6)!) : 0;
-      return DateTime.utc(year, month, day, hour, minute, second);
+      return DateTime(year, month, day, hour, minute, second);
     }
 
     return null;

@@ -69,17 +69,19 @@ void main() {
 
   group('date', () {
     test('reads both the ISO and day-first forms', () {
+      // Local, because that is how a provider writes a time: no zone marker,
+      // meaning the customer's own clock.
       expect(
         TxPatterns.occurredAtIn('on 2026-11-20 14:30:15. Transaction'),
-        DateTime.utc(2026, 11, 20, 14, 30, 15),
+        DateTime(2026, 11, 20, 14, 30, 15),
       );
       expect(
         TxPatterns.occurredAtIn('on 23/11/2026 09:42:11. Your'),
-        DateTime.utc(2026, 11, 23, 9, 42, 11),
+        DateTime(2026, 11, 23, 9, 42, 11),
       );
       expect(
         TxPatterns.occurredAtIn('on 22/11/2026 13:20. Ref'),
-        DateTime.utc(2026, 11, 22, 13, 20),
+        DateTime(2026, 11, 22, 13, 20),
       );
     });
   });
