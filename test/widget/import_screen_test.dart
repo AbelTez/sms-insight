@@ -1,9 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sms_insight/features/ingestion/presentation/import_screen.dart';
-import 'package:sms_insight/sample/sample_data.dart';
 
 import '../support/harness.dart';
+
+/// The same redacted Telebirr template the screen offers as its example.
+const exampleSms =
+    'Dear Customer, You have received ETB 4,500.00 from Abebe Kebede'
+    '(2519****4521) on 23/11/2026 09:42:11. Your transaction number is '
+    'CKN7H2LQ9P. Your current E-Money Account balance is ETB 18,230.50. '
+    'Thank you for using telebirr Ethio telecom';
 
 void main() {
   testWidgets('reading is blocked until something is pasted', (tester) async {
@@ -18,7 +24,7 @@ void main() {
     await usePhoneSurface(tester);
     await tester.pumpWidget(wrapScreen(const ImportScreen()));
 
-    await tester.enterText(find.byType(TextField), SampleData.exampleSms);
+    await tester.enterText(find.byType(TextField), exampleSms);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read message'));
     await tester.pumpAndSettle();
@@ -35,7 +41,7 @@ void main() {
     await usePhoneSurface(tester);
     await tester.pumpWidget(wrapScreen(const ImportScreen()));
 
-    await tester.enterText(find.byType(TextField), SampleData.exampleSms);
+    await tester.enterText(find.byType(TextField), exampleSms);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read message'));
     await tester.pumpAndSettle();
@@ -51,7 +57,7 @@ void main() {
     await tester.pumpWidget(wrapScreen(const ImportScreen()));
 
     // A pasted message has no originating address to verify.
-    await tester.enterText(find.byType(TextField), SampleData.exampleSms);
+    await tester.enterText(find.byType(TextField), exampleSms);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read message'));
     await tester.pumpAndSettle();
@@ -83,7 +89,7 @@ void main() {
     await usePhoneSurface(tester);
     await tester.pumpWidget(wrapScreen(const ImportScreen()));
 
-    await tester.enterText(find.byType(TextField), SampleData.exampleSms);
+    await tester.enterText(find.byType(TextField), exampleSms);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Read message'));
     await tester.pumpAndSettle();

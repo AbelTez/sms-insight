@@ -12,7 +12,7 @@ void main() {
     await usePhoneSurface(tester);
     await tester.pumpWidget(
       wrapScreen(
-        PackagesScreen(
+        PackagesView(
           resources: [
             ResourceView(
               id: 'r1',
@@ -40,7 +40,7 @@ void main() {
     await usePhoneSurface(tester);
     await tester.pumpWidget(
       wrapScreen(
-        PackagesScreen(
+        PackagesView(
           resources: [
             ResourceView(
               id: 'r4',
@@ -63,7 +63,7 @@ void main() {
 
   testWidgets('states that usage between reports is not tracked', (tester) async {
     await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(PackagesScreen(resources: const [], onOpen: (_) {})));
+    await tester.pumpWidget(wrapScreen(PackagesView(resources: const [], onOpen: (_) {})));
 
     expect(
       find.textContaining("Usage since then isn't tracked"),

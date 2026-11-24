@@ -1,38 +1,38 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatting/formatters.dart';
+import '../../../core/state/app_providers.dart';
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
 import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/filter_chip_row.dart';
 import '../../../shared/widgets/screen_header.dart';
+import '../../../shared/widgets/soft_banner.dart';
+import '../data/transaction_repository.dart';
 import 'models/transaction_view.dart';
 import 'widgets/transaction_row.dart';
 
 /// Transactions list with search and a type filter.
 ///
-/// The doc also specifies provider, date-range and amount-range filters; those
-/// arrive with the query layer, since filtering sample data in memory would
-/// not exercise them meaningfully.
-class TransactionsScreen extends StatefulWidget {
-  const TransactionsScreen({
-    super.key,
-    required this.transactions,
-    required this.onOpen,
-  });
+/// Filtering and search run as SQL rather than over a loaded list, so the
+/// screen stays responsive as history grows. The doc also specifies provider,
+/// date-range and amount-range filters; those are not built yet.
+class TransactionsScreen extends ConsumerStatefulWidget {
+  const TransactionsScreen({super.key, required this.onOpen});
 
-  final List<TransactionView> transactions;
   final ValueChanged<TransactionView> onOpen;
 
   @override
-  State<TransactionsScreen> createState() => _TransactionsScreenState();
+  ConsumerState<TransactionsScreen> createState() => _TransactionsScreenState();
 }
 
-class _TransactionsScreenState extends State<TransactionsScreen> {
+class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
   final TextEditingController _search = TextEditingController();
 
-  /// Null means "All".
+  /// Null means every type.
   TxKind? _kind;
 
   @override
@@ -41,28 +41,19 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     super.dispose();
   }
 
-  List<TransactionView> get _filtered {
-    final query = _search.text.trim().toLowerCase();
-    return widget.transactions.where((tx) {
-      if (_kind != null && tx.kind != _kind) return false;
-      if (query.isEmpty) return true;
-      final haystack = '${tx.counterpartyLabel} ${tx.reference}'.toLowerCase();
-      return haystack.contains(query);
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final list = _filtered;
-    final providers = widget.transactions.map((tx) => tx.provider).toSet().toList()..sort();
+    final page = ref.watch(
+      transactionsProvider(TransactionQuery(kind: _kind, search: _search.text)),
+    );
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
       children: [
         ScreenHeader(
           title: 'Transactions',
-          subtitle: providers.isEmpty ? null : providers.join(' · '),
+          subtitle: _providerSubtitle(page.value?.transactions),
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
@@ -78,14 +69,81 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
           onSelected: (value) => setState(() => _kind = value),
           labelOf: (value) => value?.label ?? 'All',
         ),
-        if (list.isNotEmpty)
+        AsyncView(
+          value: page,
+          builder: (data) => _Results(
+            page: data,
+            hasQuery: _kind != null || _search.text.trim().isNotEmpty,
+            onOpen: widget.onOpen,
+            theme: theme,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Named from what is actually stored rather than hardcoded, so it cannot
+  /// claim a provider the user has no messages from.
+  String? _providerSubtitle(List<TransactionView>? transactions) {
+    if (transactions == null || transactions.isEmpty) return null;
+    final providers = transactions.map((tx) => tx.provider).toSet().toList()..sort();
+    return providers.join(' · ');
+  }
+}
+
+class _Results extends StatelessWidget {
+  const _Results({
+    required this.page,
+    required this.hasQuery,
+    required this.onOpen,
+    required this.theme,
+  });
+
+  final TransactionPage page;
+  final bool hasQuery;
+  final ValueChanged<TransactionView> onOpen;
+  final ThemeData theme;
+
+  @override
+  Widget build(BuildContext context) {
+    final list = page.transactions;
+
+    if (list.isEmpty) {
+      return EmptyState(
+        icon: AppIcons.money,
+        title: hasQuery ? 'No matching transactions' : 'No transactions yet',
+        message: hasQuery
+            ? 'Try a different type or search term.'
+            : 'Transactions appear here once the app receives messages from a '
+                  'verified provider address.',
+      );
+    }
+
+    return Column(
+      children: [
+        // Rows the UI cannot classify are reported rather than hidden, so the
+        // list can never quietly disagree with what is stored.
+        if (page.unclassifiedCount > 0)
           Padding(
-            padding: const EdgeInsets.only(
-              left: Gap.screen,
-              right: Gap.screen,
-              top: Gap.screen,
-              bottom: Gap.sm,
+            padding: const EdgeInsets.only(top: Gap.lg),
+            child: SoftBanner(
+              icon: AppIcons.warning,
+              iconColor: theme.tokens.warning,
+              background: theme.tokens.warningSoft,
+              title: '${page.unclassifiedCount} transaction'
+                  '${page.unclassifiedCount == 1 ? '' : 's'} could not be classified',
+              subtitle: 'They are stored, but not shown in this list.',
             ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(
+            left: Gap.screen,
+            right: Gap.screen,
+            top: Gap.screen,
+            bottom: Gap.sm,
+          ),
+          child: Align(
+            alignment: Alignment.centerLeft,
             child: Text(
               formatMonthLabel(list.first.occurredAt).toUpperCase(),
               style: AppText.xs.copyWith(
@@ -94,27 +152,16 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-          )
-        else
-          const SizedBox(height: Gap.screen),
+          ),
+        ),
         AppCard.flush(
           margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
-          child: list.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(Gap.xl),
-                  child: Center(
-                    child: Text(
-                      'No matching transactions',
-                      style: AppText.sm.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
-                )
-              : DividedColumn(
-                  children: [
-                    for (final tx in list)
-                      TransactionRow(transaction: tx, onTap: () => widget.onOpen(tx)),
-                  ],
-                ),
+          child: DividedColumn(
+            children: [
+              for (final tx in list)
+                TransactionRow(transaction: tx, onTap: () => onOpen(tx)),
+            ],
+          ),
         ),
       ],
     );

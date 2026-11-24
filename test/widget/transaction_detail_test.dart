@@ -1,13 +1,56 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sms_insight/features/transactions/presentation/models/transaction_view.dart';
 import 'package:sms_insight/features/transactions/presentation/transaction_detail_screen.dart';
-import 'package:sms_insight/sample/sample_data.dart';
 
 import '../support/harness.dart';
 
 void main() {
-  TransactionView byId(String id) =>
-      SampleData.transactions().firstWhere((tx) => tx.id == id);
+  /// Received, fully stated.
+  TransactionView received() => TransactionView(
+    id: 't1',
+    kind: TxKind.received,
+    counterparty: 'Abebe Kebede',
+    counterpartyPhone: '2519****4521',
+    amount: 4500,
+    reportedBalance: 18230.50,
+    provider: 'Telebirr',
+    occurredAt: DateTime(2026, 11, 23, 9, 42),
+    reference: 'CKN7H2LQ9P',
+    parseState: ParseState.parsed,
+    rawSms: 'Dear Customer, You have received ETB 4,500.00 from Abebe Kebede'
+        '(2519****4521). Your transaction number is CKN7H2LQ9P.',
+  );
+
+  /// Outgoing, with a stated fee and VAT.
+  TransactionView sentWithCharges() => TransactionView(
+    id: 't2',
+    kind: TxKind.sent,
+    counterparty: 'Selam Tesfaye',
+    amount: 1200,
+    fee: 5,
+    vat: 0.75,
+    reportedBalance: 13730.50,
+    provider: 'Telebirr',
+    occurredAt: DateTime(2026, 11, 23, 8, 15),
+    reference: 'CKN6Y1PL3A',
+    parseState: ParseState.parsed,
+    rawSms: 'You have transferred ETB 1,200.00 to Selam Tesfaye.',
+  );
+
+  /// A debit template that names no counterparty.
+  TransactionView unnamedDebit() => TransactionView(
+    id: 't3',
+    kind: TxKind.debit,
+    amount: 2350,
+    fee: 2,
+    vat: 0.30,
+    reportedBalance: 42110.20,
+    provider: 'CBE',
+    occurredAt: DateTime(2026, 11, 22, 18, 3),
+    reference: 'Not stated',
+    parseState: ParseState.partial,
+    rawSms: 'Your Account 1****6789 has been debited with ETB 2,350.00.',
+  );
 
   /// A message that stated nothing but the amount: no fee, no VAT, no balance.
   TransactionView bare() => TransactionView(
@@ -41,7 +84,7 @@ void main() {
   testWidgets('totals an outgoing transfer from its stated components', (tester) async {
     await usePhoneSurface(tester);
     // 1,200.00 transferred + 5.00 fee + 0.75 VAT.
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: byId('t2'))));
+    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: sentWithCharges())));
 
     expect(find.text('Total debited'), findsOneWidget);
     expect(find.text('1,205.75 ETB'), findsOneWidget);
@@ -49,7 +92,7 @@ void main() {
 
   testWidgets('never totals an incoming transfer', (tester) async {
     await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: byId('t1'))));
+    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: received())));
 
     expect(find.text('Total debited'), findsNothing);
     expect(find.textContaining('+4,500.00'), findsOneWidget);
@@ -57,7 +100,7 @@ void main() {
 
   testWidgets('names no counterparty when the message named none', (tester) async {
     await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: byId('t3'))));
+    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: unnamedDebit())));
 
     expect(find.text('Unknown counterparty'), findsWidgets);
     expect(find.text('Partially parsed'), findsOneWidget);
@@ -65,7 +108,7 @@ void main() {
 
   testWidgets('reveals the original SMS on demand', (tester) async {
     await usePhoneSurface(tester);
-    final transaction = byId('t1');
+    final transaction = received();
     await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: transaction)));
 
     expect(find.text(transaction.rawSms), findsNothing);

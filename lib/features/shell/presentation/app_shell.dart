@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/state/app_providers.dart';
 
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
@@ -7,11 +10,10 @@ import '../../../shared/theme/app_typography.dart';
 
 /// The five top-level destinations, held in an indexed stack so each tab keeps
 /// its own scroll position and filter state.
-class AppShell extends StatelessWidget {
-  const AppShell({super.key, required this.navigationShell, this.unreadAlerts = 0});
+class AppShell extends ConsumerWidget {
+  const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
-  final int unreadAlerts;
 
   static const _destinations = <({IconData icon, String label})>[
     (icon: AppIcons.home, label: 'Home'),
@@ -22,8 +24,10 @@ class AppShell extends StatelessWidget {
   ];
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
+    // Counted from stored alerts, so the badge cannot disagree with the list.
+    final unreadAlerts = ref.watch(unreadAlertCountProvider).value ?? 0;
 
     return Scaffold(
       body: SafeArea(bottom: false, child: navigationShell),

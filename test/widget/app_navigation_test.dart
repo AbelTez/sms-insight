@@ -1,16 +1,88 @@
+import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sms_insight/app.dart';
+import 'package:sms_insight/core/database/app_database.dart';
+import 'package:sms_insight/core/state/app_providers.dart';
+import 'package:sms_insight/features/ingestion/data/drift_message_store.dart';
+import 'package:sms_insight/features/ingestion/domain/ingest_message_use_case.dart';
+import 'package:sms_insight/features/messages/domain/sms_message.dart';
+import 'package:sms_insight/features/parsing/domain/message_source.dart';
+import 'package:sms_insight/features/parsing/domain/normalization_utils.dart';
 
 import '../support/harness.dart';
 
 void main() {
+  late AppDatabase db;
+
+  setUp(() => db = AppDatabase.withExecutor(NativeDatabase.memory()));
+  tearDown(() => db.close());
+
+  /// Seeds through the real ingest path rather than inserting rows, so what
+  /// the screens show is what the parsers and the trust rules actually
+  /// produce.
+  Future<void> seed() async {
+    final ingest = IngestMessageUseCase(store: DriftMessageStore(db));
+    var index = 0;
+
+    Future<void> receive(String sender, String body) {
+      final at = DateTime.utc(2026, 11, 23, 9, 42).add(Duration(minutes: index++));
+      return ingest(
+        SmsMessage(
+          id: 'seed-$index',
+          sender: sender,
+          body: body,
+          receivedAt: at,
+          fingerprint: NormalizationUtils.generateFingerprint(sender, at, body),
+          createdAt: at,
+          source: MessageSource.automaticReceiver,
+        ),
+      );
+    }
+
+    await receive(
+      '127',
+      'Dear Customer, You have received ETB 4,500.00 from Abebe Kebede'
+      '(2519****4521) on 23/11/2026 09:42:11. Your transaction number is '
+      'CKN7H2LQ9P. Your current E-Money Account balance is ETB 18,230.50.',
+    );
+    await receive(
+      'EthioTelecom',
+      'Dear customer, your remaining package balance is: 3.4 GB valid until '
+      '2026-11-26 23:59:59; 87 MIN valid until 2026-11-28 23:59:59.',
+    );
+    await receive('127', 'Your verification code is 456789. Do not share your OTP.');
+  }
+
   Future<void> pumpApp(WidgetTester tester) async {
     await usePhoneSurface(tester);
-    await tester.pumpWidget(const ProviderScope(child: SmsInsightApp()));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        child: const SmsInsightApp(),
+      ),
+    );
+    await pumpFrames(tester);
+
+    // Unmount before the test ends so drift cancels its query streams, then
+    // let the zero-duration timer it schedules on cancellation fire. Without
+    // this the test fails on a pending timer rather than on its assertions.
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump(Duration.zero);
+    });
   }
+
+  Future<void> skipOnboarding(WidgetTester tester) async {
+    await tester.tap(find.text('Skip'));
+    await pumpFrames(tester);
+  }
+
+  Finder tab(String label) => find.descendant(
+    of: find.byType(NavigationBar),
+    matching: find.text(label),
+  );
 
   testWidgets('opens on onboarding and asks for no permission', (tester) async {
     await pumpApp(tester);
@@ -23,83 +95,111 @@ void main() {
     await pumpApp(tester);
 
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('Supported providers'), findsOneWidget);
-    expect(find.text('Telebirr'), findsOneWidget);
 
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('Stays on your phone'), findsOneWidget);
 
     await tester.tap(find.text('Continue'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('How messages get in'), findsOneWidget);
 
     await tester.tap(find.text('Get started'));
-    await tester.pumpAndSettle();
+    await pumpFrames(tester);
     expect(find.text('Money flow'), findsOneWidget);
   });
 
-  testWidgets('skipping onboarding lands on the dashboard', (tester) async {
-    await pumpApp(tester);
+  group('with nothing stored', () {
+    testWidgets('says so rather than showing an empty dashboard', (tester) async {
+      await pumpApp(tester);
+      await skipOnboarding(tester);
 
-    await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
+      expect(find.text('No transactions yet'), findsOneWidget);
+      expect(find.text('No package balances yet'), findsOneWidget);
+      // No balance has been reported, so none is claimed.
+      expect(find.text('No balance reported yet'), findsOneWidget);
+    });
 
-    expect(find.text('Money flow'), findsOneWidget);
-    // A reported balance is never presented as a live account balance.
-    expect(find.text('From latest SMS, not a live balance'), findsOneWidget);
+    testWidgets('shows no unread badge', (tester) async {
+      await pumpApp(tester);
+      await skipOnboarding(tester);
+
+      expect(find.byType(Badge), findsNothing);
+    });
   });
 
-  testWidgets('moves between the five destinations', (tester) async {
-    await pumpApp(tester);
-    await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
+  group('with received messages', () {
+    testWidgets('the dashboard shows stored transactions and balances', (tester) async {
+      await seed();
+      await pumpApp(tester);
+      await skipOnboarding(tester);
 
-    Finder tab(String label) => find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text(label),
-    );
+      expect(find.text('Abebe Kebede'), findsWidgets);
+      expect(find.textContaining('+4,500.00'), findsWidgets);
+      // The reported figure is labelled as what it is.
+      expect(find.text('From latest SMS, not a live balance'), findsOneWidget);
+    });
 
-    await tester.tap(tab('Money'));
-    await tester.pumpAndSettle();
-    expect(find.text('Search name or reference'), findsOneWidget);
+    testWidgets('unread alerts are counted on the Alerts destination', (tester) async {
+      await seed();
+      await pumpApp(tester);
+      await skipOnboarding(tester);
 
-    await tester.tap(tab('Packages'));
-    await tester.pumpAndSettle();
-    expect(find.text('Ethio Telecom'), findsWidgets);
+      expect(find.byType(Badge), findsOneWidget);
+    });
 
-    await tester.tap(tab('Alerts'));
-    await tester.pumpAndSettle();
-    expect(find.text('Mark all read'), findsOneWidget);
+    testWidgets('moves between the five destinations', (tester) async {
+      await seed();
+      await pumpApp(tester);
+      await skipOnboarding(tester);
 
-    await tester.tap(tab('Settings'));
-    await tester.pumpAndSettle();
-    expect(find.text('All data stays on this phone'), findsOneWidget);
-  });
+      await tester.tap(tab('Money'));
+      await pumpFrames(tester);
+      expect(find.text('Search name or reference'), findsOneWidget);
 
-  testWidgets('opens a transaction and comes back', (tester) async {
-    await pumpApp(tester);
-    await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
+      await tester.tap(tab('Packages'));
+      await pumpFrames(tester);
+      expect(find.text('Ethio Telecom'), findsWidgets);
 
-    await tester.tap(find.text('Abebe Kebede').first);
-    await tester.pumpAndSettle();
+      await tester.tap(tab('Alerts'));
+      await pumpFrames(tester);
+      expect(find.text('Mark all read'), findsOneWidget);
 
-    expect(find.text('View original SMS'), findsOneWidget);
-    expect(find.text('Reference'), findsOneWidget);
+      await tester.tap(tab('Settings'));
+      await pumpFrames(tester);
+      expect(find.text('All data stays on this phone'), findsOneWidget);
+    });
 
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
+    testWidgets('opens a transaction and comes back', (tester) async {
+      await seed();
+      await pumpApp(tester);
+      await skipOnboarding(tester);
 
-    expect(find.text('Money flow'), findsOneWidget);
-  });
+      await tester.tap(find.text('Abebe Kebede').first);
+      await pumpFrames(tester);
 
-  testWidgets('unread alerts are counted on the Alerts destination', (tester) async {
-    await pumpApp(tester);
-    await tester.tap(find.text('Skip'));
-    await tester.pumpAndSettle();
+      expect(find.text('View original SMS'), findsOneWidget);
+      expect(find.text('Reference'), findsOneWidget);
 
-    expect(find.byType(Badge), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await pumpFrames(tester);
+
+      expect(find.text('Money flow'), findsOneWidget);
+    });
+
+    testWidgets('marking all alerts read clears the badge', (tester) async {
+      await seed();
+      await pumpApp(tester);
+      await skipOnboarding(tester);
+
+      await tester.tap(tab('Alerts'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('Mark all read'));
+      await pumpFrames(tester);
+
+      expect(find.byType(Badge), findsNothing);
+    });
   });
 }

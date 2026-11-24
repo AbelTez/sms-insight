@@ -1,4 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/state/app_providers.dart';
+import '../../../shared/theme/app_icons.dart';
+import '../../../shared/widgets/async_view.dart';
 
 import '../../../core/formatting/formatters.dart';
 import '../../../shared/theme/app_tokens.dart';
@@ -10,43 +15,38 @@ import '../../../shared/widgets/status_pill.dart';
 import 'models/message_view.dart';
 
 enum _MessageFilter {
-  all('All'),
-  recognized('Recognized'),
-  unrecognized('Unrecognized');
+  all('All', null),
+  recognized('Recognized', true),
+  unrecognized('Unrecognized', false);
 
-  const _MessageFilter(this.label);
+  const _MessageFilter(this.label, this.recognizedOnly);
 
   final String label;
+
+  /// Null asks for everything.
+  final bool? recognizedOnly;
 }
 
 /// The original SMS archive.
 ///
 /// Unrecognized messages are listed here and kept: they are never discarded,
 /// and they are the queue of templates the parsers still need to learn.
-class MessagesScreen extends StatefulWidget {
-  const MessagesScreen({super.key, required this.messages, this.onBack});
+class MessagesScreen extends ConsumerStatefulWidget {
+  const MessagesScreen({super.key, this.onBack});
 
-  final List<MessageView> messages;
   final VoidCallback? onBack;
 
   @override
-  State<MessagesScreen> createState() => _MessagesScreenState();
+  ConsumerState<MessagesScreen> createState() => _MessagesScreenState();
 }
 
-class _MessagesScreenState extends State<MessagesScreen> {
+class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   _MessageFilter _filter = _MessageFilter.all;
   String? _expandedId;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final visible = widget.messages.where((message) {
-      return switch (_filter) {
-        _MessageFilter.all => true,
-        _MessageFilter.recognized => message.state.isRecognized,
-        _MessageFilter.unrecognized => !message.state.isRecognized,
-      };
-    }).toList();
+    final messages = ref.watch(messagesProvider(_filter.recognizedOnly));
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -63,29 +63,31 @@ class _MessagesScreenState extends State<MessagesScreen> {
           labelOf: (value) => value.label,
         ),
         const SizedBox(height: Gap.md),
-        AppCard.flush(
-          margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
-          child: visible.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(Gap.xl),
-                  child: Center(
-                    child: Text(
-                      'No messages here',
-                      style: AppText.sm.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
+        AsyncView(
+          value: messages,
+          builder: (visible) => visible.isEmpty
+              ? EmptyState(
+                  icon: AppIcons.archive,
+                  title: 'No messages stored',
+                  message: _filter == _MessageFilter.all
+                      ? 'Every message the app receives is kept here, including '
+                            'ones no parser understood.'
+                      : 'Nothing matches this filter.',
                 )
-              : DividedColumn(
-                  children: [
-                    for (final message in visible)
-                      _MessageTile(
-                        message: message,
-                        isExpanded: _expandedId == message.id,
-                        onTap: () => setState(() {
-                          _expandedId = _expandedId == message.id ? null : message.id;
-                        }),
-                      ),
-                  ],
+              : AppCard.flush(
+                  margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
+                  child: DividedColumn(
+                    children: [
+                      for (final message in visible)
+                        _MessageTile(
+                          message: message,
+                          isExpanded: _expandedId == message.id,
+                          onTap: () => setState(() {
+                            _expandedId = _expandedId == message.id ? null : message.id;
+                          }),
+                        ),
+                    ],
+                  ),
                 ),
         ),
       ],

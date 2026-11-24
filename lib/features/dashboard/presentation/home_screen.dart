@@ -1,4 +1,9 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/state/app_providers.dart';
+import '../../../shared/widgets/async_view.dart';
+import '../../transactions/data/transaction_repository.dart';
 
 import '../../../core/formatting/formatters.dart';
 import '../../../shared/theme/app_icons.dart';
@@ -17,11 +22,9 @@ import 'money_flow.dart';
 
 /// Home: money in and out, the packages closest to running out, anything that
 /// needs attention, and the most recent activity.
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({
     super.key,
-    required this.transactions,
-    required this.resources,
     required this.onOpenTransaction,
     required this.onOpenResource,
     required this.onSeeAllTransactions,
@@ -31,8 +34,6 @@ class HomeScreen extends StatefulWidget {
     required this.onOpenMessages,
   });
 
-  final List<TransactionView> transactions;
-  final List<ResourceView> resources;
   final ValueChanged<TransactionView> onOpenTransaction;
   final ValueChanged<ResourceView> onOpenResource;
   final VoidCallback onSeeAllTransactions;
@@ -42,16 +43,16 @@ class HomeScreen extends StatefulWidget {
   final VoidCallback onOpenMessages;
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen> {
   FlowPeriod _period = FlowPeriod.week;
 
   /// The resource expiring soonest, if it expires within three days.
-  ResourceView? get _expiringSoon {
+  ResourceView? _expiringSoon(List<ResourceView> resources) {
     ResourceView? soonest;
-    for (final resource in widget.resources) {
+    for (final resource in resources) {
       final expiresAt = resource.expiresAt;
       if (expiresAt == null) continue;
       if (daysUntil(expiresAt) > 3) continue;
@@ -66,10 +67,24 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = theme.tokens;
-    final summary = MoneyFlowSummary.from(widget.transactions, _period);
-    final recent = widget.transactions.take(4).toList();
-    final carousel = widget.resources.take(3).toList();
-    final expiring = _expiringSoon;
+
+    final transactionsAsync = ref.watch(transactionsProvider(const TransactionQuery()));
+    final resourcesAsync = ref.watch(resourcesProvider);
+    final balance = ref.watch(latestReportedBalanceProvider).value;
+
+    // One spinner until the first read lands, so an empty dashboard is never
+    // mistaken for one that is still loading.
+    if (transactionsAsync.isLoading && resourcesAsync.isLoading) {
+      return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+    }
+
+    final transactions = transactionsAsync.value?.transactions ?? const <TransactionView>[];
+    final resources = resourcesAsync.value?.resources ?? const <ResourceView>[];
+
+    final summary = MoneyFlowSummary.from(transactions, _period);
+    final recent = transactions.take(4).toList();
+    final carousel = resources.take(3).toList();
+    final expiring = _expiringSoon(resources);
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -93,6 +108,7 @@ class _HomeScreenState extends State<HomeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: _MoneyFlowCard(
             summary: summary,
+            balance: balance,
             period: _period,
             onPeriodChanged: (value) => setState(() => _period = value),
           ),
@@ -103,14 +119,10 @@ class _HomeScreenState extends State<HomeScreen> {
           onAction: widget.onSeeAllPackages,
         ),
         if (carousel.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
-            child: AppCard(
-              child: Text(
-                'No package balances reported yet',
-                style: AppText.sm.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
+          const EmptyState(
+            icon: AppIcons.packages,
+            title: 'No package balances yet',
+            message: 'Ethio Telecom balance messages appear here once received.',
           )
         else
           SingleChildScrollView(
@@ -149,14 +161,11 @@ class _HomeScreenState extends State<HomeScreen> {
         AppCard.flush(
           margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: recent.isEmpty
-              ? Padding(
-                  padding: const EdgeInsets.all(Gap.xl),
-                  child: Center(
-                    child: Text(
-                      'Nothing imported yet',
-                      style: AppText.sm.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ),
+              ? const EmptyState(
+                  icon: AppIcons.money,
+                  title: 'No transactions yet',
+                  message: 'History is built from messages received from a '
+                      'verified provider address.',
                 )
               : DividedColumn(
                   children: [
@@ -202,11 +211,13 @@ class _HomeScreenState extends State<HomeScreen> {
 class _MoneyFlowCard extends StatelessWidget {
   const _MoneyFlowCard({
     required this.summary,
+    required this.balance,
     required this.period,
     required this.onPeriodChanged,
   });
 
   final MoneyFlowSummary summary;
+  final ReportedBalance? balance;
   final FlowPeriod period;
   final ValueChanged<FlowPeriod> onPeriodChanged;
 
@@ -269,17 +280,17 @@ class _MoneyFlowCard extends StatelessWidget {
           const SizedBox(height: Gap.lg),
           Divider(height: 1, thickness: 1, color: onInk.withValues(alpha: 0.15)),
           const SizedBox(height: Gap.md),
-          if (summary.latestBalance != null) ...[
+          if (balance != null) ...[
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    'Last reported balance · ${summary.latestBalanceProvider}',
+                    'Last reported balance · ${balance!.provider}',
                     style: AppText.xs.copyWith(color: onInk.withValues(alpha: 0.7)),
                   ),
                 ),
                 Text(
-                  'ETB ${formatEtb(summary.latestBalance!)}',
+                  'ETB ${formatEtb(balance!.amount)}',
                   style: AppText.number(13, weight: FontWeight.w600, color: onInk),
                 ),
               ],

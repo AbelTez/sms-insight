@@ -1,4 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/state/app_providers.dart';
+import '../data/data_management_repository.dart';
 
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
@@ -13,21 +17,16 @@ import '../../../shared/widgets/soft_banner.dart';
 /// The switches hold their state in the widget for now; they are bound to
 /// stored preferences once persistence exists, and the rows that open their
 /// own screens say so rather than silently doing nothing.
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({
-    super.key,
-    required this.onOpenMessages,
-    required this.onClearData,
-  });
+class SettingsScreen extends ConsumerStatefulWidget {
+  const SettingsScreen({super.key, required this.onOpenMessages});
 
   final VoidCallback onOpenMessages;
-  final VoidCallback onClearData;
 
   @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   bool _appLock = true;
   bool _hideAmounts = true;
   bool _transactionAlerts = true;
@@ -35,6 +34,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   void _notYet(String what) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(what)));
+  }
+
+  /// Deletes everything, after stating exactly what will go.
+  ///
+  /// The counts are read first so the confirmation names real quantities
+  /// instead of asking the user to approve an unknown.
+  Future<void> _confirmClearAll() async {
+    final repository = ref.read(dataManagementRepositoryProvider);
+    final summary = await repository.summarise();
+    if (!mounted) return;
+
+    if (summary.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('There is nothing stored to delete.')),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Clear all local data?'),
+        content: Text(_describe(summary)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(context).tokens.danger,
+            ),
+            child: const Text('Delete everything'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+    await repository.clearAllLocalData();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('All local data deleted.')),
+    );
+  }
+
+  String _describe(StoredDataSummary summary) {
+    final parts = <String>[
+      '${summary.messageCount} message${summary.messageCount == 1 ? '' : 's'}',
+      '${summary.transactionCount} transaction'
+          '${summary.transactionCount == 1 ? '' : 's'}',
+      '${summary.balanceCount} package reading'
+          '${summary.balanceCount == 1 ? '' : 's'}',
+      '${summary.alertCount} alert${summary.alertCount == 1 ? '' : 's'}',
+    ];
+    return 'This deletes ${parts.join(', ')}. It cannot be undone.';
   }
 
   @override
@@ -146,7 +202,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: AppIcons.delete,
             label: 'Clear all local data',
             isDestructive: true,
-            onTap: widget.onClearData,
+            onTap: _confirmClearAll,
           ),
         ),
         const SizedBox(height: Gap.xl),

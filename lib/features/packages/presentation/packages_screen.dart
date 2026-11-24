@@ -1,4 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/state/app_providers.dart';
+import '../../../shared/widgets/async_view.dart';
 
 import '../../../core/formatting/formatters.dart';
 import '../../../shared/theme/app_icons.dart';
@@ -16,8 +20,8 @@ import 'widgets/resource_meta.dart';
 /// Balances are never merged across package instances, even when they share a
 /// name: one balance message can describe several bundles with different
 /// expiries.
-class PackagesScreen extends StatelessWidget {
-  const PackagesScreen({super.key, required this.resources, required this.onOpen});
+class PackagesView extends StatelessWidget {
+  const PackagesView({super.key, required this.resources, required this.onOpen});
 
   final List<ResourceView> resources;
   final ValueChanged<ResourceView> onOpen;
@@ -31,16 +35,11 @@ class PackagesScreen extends StatelessWidget {
       children: [
         const ScreenHeader(title: 'Packages', subtitle: 'Ethio Telecom'),
         if (resources.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
-            child: AppCard(
-              child: Center(
-                child: Text(
-                  'No package balances yet',
-                  style: AppText.sm.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                ),
-              ),
-            ),
+          const EmptyState(
+            icon: AppIcons.packages,
+            title: 'No package balances yet',
+            message: 'Ethio Telecom balance messages appear here once the app '
+                'receives them.',
           )
         else
           Padding(
@@ -135,6 +134,22 @@ class _ResourceCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// Packages, read from the database.
+class PackagesScreen extends ConsumerWidget {
+  const PackagesScreen({super.key, required this.onOpen});
+
+  final ValueChanged<ResourceView> onOpen;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return AsyncView(
+      value: ref.watch(resourcesProvider),
+      builder: (page) => PackagesView(resources: page.resources, onOpen: onOpen),
     );
   }
 }

@@ -1,4 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/state/app_providers.dart';
+import '../../../shared/widgets/async_view.dart';
 
 import '../../../core/formatting/formatters.dart';
 import '../../../shared/theme/app_icons.dart';
@@ -20,42 +24,25 @@ enum _AlertFilter {
 }
 
 /// In-app alert centre.
-class AlertsScreen extends StatefulWidget {
-  const AlertsScreen({super.key, required this.alerts});
-
-  final List<AlertView> alerts;
+///
+/// Read state is written straight to the database, so it survives restarts
+/// and stays consistent with the unread badge on the tab bar.
+class AlertsScreen extends ConsumerStatefulWidget {
+  const AlertsScreen({super.key});
 
   @override
-  State<AlertsScreen> createState() => _AlertsScreenState();
+  ConsumerState<AlertsScreen> createState() => _AlertsScreenState();
 }
 
-class _AlertsScreenState extends State<AlertsScreen> {
-  late List<AlertView> _alerts = List.of(widget.alerts);
+class _AlertsScreenState extends ConsumerState<AlertsScreen> {
   _AlertFilter _filter = _AlertFilter.all;
-
-  int get _unreadCount => _alerts.where((alert) => !alert.isRead).length;
-
-  void _toggleRead(AlertView alert) {
-    setState(() {
-      _alerts = [
-        for (final item in _alerts)
-          if (item.id == alert.id) item.copyWith(isRead: !item.isRead) else item,
-      ];
-    });
-  }
-
-  void _markAllRead() {
-    setState(() {
-      _alerts = [for (final item in _alerts) item.copyWith(isRead: true)];
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final visible = _filter == _AlertFilter.all
-        ? _alerts
-        : _alerts.where((alert) => !alert.isRead).toList();
+    final repository = ref.read(alertRepositoryProvider);
+    final unreadCount = ref.watch(unreadAlertCountProvider).value ?? 0;
+    final alerts = ref.watch(alertsProvider(_filter == _AlertFilter.unread));
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -63,12 +50,12 @@ class _AlertsScreenState extends State<AlertsScreen> {
         ScreenHeader(
           title: 'Alerts',
           trailing: TextButton(
-            onPressed: _unreadCount == 0 ? null : _markAllRead,
+            onPressed: unreadCount == 0 ? null : repository.markAllRead,
             child: Text(
               'Mark all read',
               style: AppText.xs.copyWith(
                 fontWeight: FontWeight.w600,
-                color: _unreadCount == 0
+                color: unreadCount == 0
                     ? theme.colorScheme.onSurfaceVariant
                     : theme.colorScheme.primary,
               ),
@@ -81,29 +68,40 @@ class _AlertsScreenState extends State<AlertsScreen> {
           onSelected: (value) => setState(() => _filter = value),
           labelOf: (value) => value.label,
           badgeOf: (value) =>
-              value == _AlertFilter.unread ? _unreadCount.toString() : null,
+              value == _AlertFilter.unread ? unreadCount.toString() : null,
         ),
         const SizedBox(height: Gap.md),
-        if (visible.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 40),
-            child: Center(
-              child: Text(
-                "You're all caught up",
-                style: AppText.sm.copyWith(color: theme.colorScheme.onSurfaceVariant),
-              ),
-            ),
-          )
-        else
-          for (final alert in visible)
-            Padding(
-              padding: const EdgeInsets.only(
-                left: Gap.screen,
-                right: Gap.screen,
-                bottom: 10,
-              ),
-              child: _AlertCard(alert: alert, onTap: () => _toggleRead(alert)),
-            ),
+        AsyncView(
+          value: alerts,
+          builder: (visible) => Column(
+            children: [
+              if (visible.isEmpty)
+                EmptyState(
+                  icon: AppIcons.alerts,
+                  title: _filter == _AlertFilter.unread
+                      ? "You're all caught up"
+                      : 'No alerts yet',
+                  message: _filter == _AlertFilter.unread
+                      ? 'Nothing unread.'
+                      : 'Transactions, expiring packages and security notices '
+                            'appear here once messages are received.',
+                )
+              else
+                for (final alert in visible)
+                  Padding(
+                    padding: const EdgeInsets.only(
+                      left: Gap.screen,
+                      right: Gap.screen,
+                      bottom: 10,
+                    ),
+                    child: _AlertCard(
+                      alert: alert,
+                      onTap: () => repository.setRead(alert.id, isRead: !alert.isRead),
+                    ),
+                  ),
+            ],
+          ),
+        ),
       ],
     );
   }

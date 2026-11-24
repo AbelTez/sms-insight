@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/formatting/formatters.dart';
-import '../../../sample/sample_data.dart';
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
@@ -46,6 +45,14 @@ class _ImportScreenState extends State<ImportScreen> {
   static const _uuid = Uuid();
 
   ParseResult? _result;
+
+  /// A redacted Telebirr template, so the example exercises a real parser
+  /// path rather than placeholder text.
+  static const _exampleSms =
+      'Dear Customer, You have received ETB 4,500.00 from Abebe Kebede'
+      '(2519****4521) on 23/11/2026 09:42:11. Your transaction number is '
+      'CKN7H2LQ9P. Your current E-Money Account balance is ETB 18,230.50. '
+      'Thank you for using telebirr Ethio telecom';
 
   @override
   void dispose() {
@@ -133,7 +140,7 @@ class _ImportScreenState extends State<ImportScreen> {
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () {
-                  _controller.text = SampleData.exampleSms;
+                  _controller.text = _exampleSms;
                   setState(() => _result = null);
                 },
                 child: Padding(

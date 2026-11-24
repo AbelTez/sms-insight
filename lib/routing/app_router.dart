@@ -14,7 +14,6 @@ import '../features/shell/presentation/app_shell.dart';
 import '../features/transactions/presentation/models/transaction_view.dart';
 import '../features/transactions/presentation/transaction_detail_screen.dart';
 import '../features/transactions/presentation/transactions_screen.dart';
-import '../sample/sample_data.dart';
 
 abstract final class Routes {
   const Routes._();
@@ -33,16 +32,10 @@ abstract final class Routes {
 
 /// Builds the app's routes.
 ///
-/// Phase 1 reads from [SampleData]; the lists are created once here so that
-/// filtering and read-state changes behave consistently while navigating.
-/// From Phase 4 these become Riverpod providers over the database.
+/// Screens read their own data from providers; the router only wires
+/// navigation, so a screen can be tested without a router and the router has
+/// no knowledge of the database.
 GoRouter createRouter() {
-  final transactions = SampleData.transactions();
-  final resources = SampleData.resources();
-  final alerts = SampleData.alerts();
-  final messages = SampleData.messages();
-  final unreadAlerts = alerts.where((alert) => !alert.isRead).length;
-
   return GoRouter(
     initialLocation: Routes.onboarding,
     routes: [
@@ -56,15 +49,13 @@ GoRouter createRouter() {
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
-            AppShell(navigationShell: navigationShell, unreadAlerts: unreadAlerts),
+            AppShell(navigationShell: navigationShell),
         branches: [
           StatefulShellBranch(
             routes: [
               GoRoute(
                 path: Routes.home,
                 builder: (context, state) => HomeScreen(
-                  transactions: transactions,
-                  resources: resources,
                   onOpenTransaction: (tx) =>
                       context.push(Routes.transactionDetail, extra: tx),
                   onOpenResource: (resource) =>
@@ -83,7 +74,6 @@ GoRouter createRouter() {
               GoRoute(
                 path: Routes.transactions,
                 builder: (context, state) => TransactionsScreen(
-                  transactions: transactions,
                   onOpen: (tx) => context.push(Routes.transactionDetail, extra: tx),
                 ),
               ),
@@ -94,7 +84,6 @@ GoRouter createRouter() {
               GoRoute(
                 path: Routes.packages,
                 builder: (context, state) => PackagesScreen(
-                  resources: resources,
                   onOpen: (resource) =>
                       context.push(Routes.resourceDetail, extra: resource),
                 ),
@@ -105,7 +94,7 @@ GoRouter createRouter() {
             routes: [
               GoRoute(
                 path: Routes.alerts,
-                builder: (context, state) => AlertsScreen(alerts: alerts),
+                builder: (context, state) => const AlertsScreen(),
               ),
             ],
           ),
@@ -115,10 +104,6 @@ GoRouter createRouter() {
                 path: Routes.settings,
                 builder: (context, state) => SettingsScreen(
                   onOpenMessages: () => context.push(Routes.messages),
-                  // Mirrors the design's reset: clearing local data leaves
-                  // nothing to show, so the app returns to onboarding. The
-                  // real deletion lands with the database.
-                  onClearData: () => context.go(Routes.onboarding),
                 ),
               ),
             ],
@@ -150,9 +135,7 @@ GoRouter createRouter() {
       GoRoute(
         path: Routes.messages,
         builder: (context, state) => Scaffold(
-          body: SafeArea(
-            child: MessagesScreen(messages: messages, onBack: () => context.pop()),
-          ),
+          body: SafeArea(child: MessagesScreen(onBack: () => context.pop())),
         ),
       ),
       GoRoute(
