@@ -7,7 +7,13 @@ plugins {
 android {
     namespace = "com.smsinsight.sms_insight"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Deliberately not set. The template declares `ndkVersion =
+    // flutter.ndkVersion`, which makes AGP install a ~1 GB NDK even when
+    // nothing needs it. This app has no native code of its own, and its only
+    // native dependency (sqlite3, via drift) downloads a prebuilt library
+    // rather than compiling from source. Restore this line if a future plugin
+    // genuinely requires the NDK — the build will say so plainly.
+    // ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
