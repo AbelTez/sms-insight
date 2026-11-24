@@ -6,16 +6,23 @@ plugins {
 
 android {
     namespace = "com.smsinsight.sms_insight"
-    compileSdk = flutter.compileSdkVersion
-    // Deliberately not set. The template declares `ndkVersion =
-    // flutter.ndkVersion`, which makes AGP install a ~1 GB NDK even when
-    // nothing needs it. This app has no native code of its own, and its only
-    // native dependency (sqlite3, via drift) downloads a prebuilt library
-    // rather than compiling from source. Restore this line if a future plugin
-    // genuinely requires the NDK — the build will say so plainly.
-    // ndkVersion = flutter.ndkVersion
+    // 37 rather than Flutter's default 36, because flutter_local_notifications
+    // compiles against 37 and brings androidx.core 1.19.0, which does too.
+    // compileSdk only decides which APIs can be compiled against; minSdk and
+    // targetSdk are untouched, so which devices can install this is unchanged.
+    compileSdk = 37
+    // Flutter 3.50 requires an NDK for every Android build: with no version
+    // configured, its Gradle plugin installs a synthetic CMake project whose
+    // only purpose, per its own comment, is "tricking AGP into downloading the
+    // NDK". Declaring the version explicitly means the plugin checks whether
+    // that exact version is already installed and skips provisioning when it
+    // is, which is what makes pre-installing the NDK out of band work.
+    ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // Required by flutter_local_notifications, which uses java.time APIs
+        // that need backporting below API 26.
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -42,6 +49,10 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 kotlin {
