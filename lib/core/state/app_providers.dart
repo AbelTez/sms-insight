@@ -3,7 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/alerts/data/alert_repository.dart';
 import '../../features/alerts/presentation/models/alert_view.dart';
 import '../../features/ingestion/data/drift_message_store.dart';
+import '../../features/ingestion/data/method_channel_sms_gateway.dart';
+import '../../features/ingestion/domain/drain_staged_messages_use_case.dart';
 import '../../features/ingestion/domain/ingest_message_use_case.dart';
+import '../../features/ingestion/domain/sms_gateway.dart';
 import '../../features/messages/data/message_repository.dart';
 import '../../features/messages/presentation/models/message_view.dart';
 import '../../features/packages/data/package_repository.dart';
@@ -47,6 +50,25 @@ final ingestMessageProvider = Provider<IngestMessageUseCase>(
   (ref) => IngestMessageUseCase(
     store: DriftMessageStore(ref.watch(appDatabaseProvider)),
   ),
+);
+
+/// The platform receiver. Overridden in tests with a fake.
+final smsGatewayProvider = Provider<SmsGateway>((ref) => MethodChannelSmsGateway());
+
+/// Moves staged messages into the database.
+final drainStagedMessagesProvider = Provider<DrainStagedMessagesUseCase>(
+  (ref) => DrainStagedMessagesUseCase(
+    gateway: ref.watch(smsGatewayProvider),
+    ingest: ref.watch(ingestMessageProvider),
+  ),
+);
+
+/// Whether the device can hand us received messages right now.
+///
+/// Invalidated after a permission request and whenever the app resumes, since
+/// the user can change the permission in system settings while away.
+final ingestionCapabilityProvider = FutureProvider<IngestionCapability>(
+  (ref) => ref.watch(smsGatewayProvider).capability(),
 );
 
 /// What the transactions list is currently asking for.
