@@ -24,16 +24,26 @@ void main() {
     final now = DateTime(2026, 11, 23, 12, 0);
 
     test('labels today and yesterday', () {
-      expect(formatSmsDate(DateTime(2026, 11, 23, 9, 42), now: now), 'Today, 09:42');
-      expect(formatSmsDate(DateTime(2026, 11, 22, 18, 3), now: now), 'Yesterday, 18:03');
+      expect(formatSmsDate(DateTime(2026, 11, 23, 9, 42), now: now), 'Today, 9:42 AM');
+      expect(
+        formatSmsDate(DateTime(2026, 11, 22, 18, 3), now: now),
+        'Yesterday, 6:03 PM',
+      );
     });
 
     test('uses day and month within the same year', () {
-      expect(formatSmsDate(DateTime(2026, 11, 21, 10, 5), now: now), '21 Nov, 10:05');
+      expect(formatSmsDate(DateTime(2026, 11, 21, 10, 5), now: now), '21 Nov, 10:05 AM');
     });
 
     test('includes the year for older messages', () {
-      expect(formatSmsDate(DateTime(2025, 12, 1, 8, 0), now: now), '1 Dec 2025, 08:00');
+      expect(formatSmsDate(DateTime(2025, 12, 1, 8, 0), now: now), '1 Dec 2025, 8:00 AM');
+    });
+  });
+
+  group('formatExpiry', () {
+    test('states expiry on a 12-hour clock', () {
+      expect(formatExpiry(DateTime(2026, 11, 26, 23, 59)), '26 Nov 2026, 11:59 PM');
+      expect(formatExpiry(DateTime(2026, 11, 24, 6)), '24 Nov 2026, 6:00 AM');
     });
   });
 

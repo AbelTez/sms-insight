@@ -197,7 +197,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               _SettingsRow(
                 icon: AppIcons.quietHours,
                 label: 'Quiet hours',
-                subtitle: '22:00 – 07:00',
+                subtitle: '10:00 PM – 7:00 AM',
                 onTap: () => _notYet('Quiet hours arrive with notifications.'),
                 trailing: const _Chevron(),
               ),

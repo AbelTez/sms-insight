@@ -13,9 +13,11 @@ String formatQuantity(num value) {
   return NumberFormat('#,##0.##', 'en_US').format(value);
 }
 
-final DateFormat _timeOfDay = DateFormat('HH:mm');
-final DateFormat _dayAndTime = DateFormat('d MMM, HH:mm');
-final DateFormat _fullStamp = DateFormat('d MMM yyyy, HH:mm');
+// 12-hour clock: the providers write their own timestamps this way and it is
+// what people here read, so the app should not translate into 24-hour.
+final DateFormat _timeOfDay = DateFormat('h:mm a');
+final DateFormat _dayAndTime = DateFormat('d MMM, h:mm a');
+final DateFormat _fullStamp = DateFormat('d MMM yyyy, h:mm a');
 
 /// Relative stamps matching the design's copy: "Today, 09:42",
 /// "Yesterday, 18:03", "21 Nov, 10:05".
