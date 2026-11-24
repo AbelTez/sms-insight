@@ -50,6 +50,22 @@ abstract final class TxPatterns {
     caseSensitive: false,
   );
 
+  /// "Disaster Recovery(5%) of 0.50". A third charge CBE states separately,
+  /// and one that often omits the currency.
+  static final RegExp otherCharges = RegExp(
+    r'disaster\s+recovery\s*(?:\([^)]*\))?\s*(?:is|:|of)?\s*(?:ETB\s*)?'
+    '$_amount',
+    caseSensitive: false,
+  );
+
+  /// "with total of ETB 512.00". When the provider states the total itself
+  /// there is nothing to derive, and its figure is the authority.
+  static final RegExp statedTotal = RegExp(
+    r'(?:with\s+)?total\s+of\s*(?:ETB\s*)?'
+    '$_amount',
+    caseSensitive: false,
+  );
+
   /// Both the ISO form providers use in newer templates and the day-first form
   /// Ethiopian banks use.
   /// CBE separates the date and time with "at", so that form is accepted too.

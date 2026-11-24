@@ -50,9 +50,14 @@ class EthioTelecomParser implements SmsParser {
     }
 
     // 4. Resource balance check
+    // Deliberately broad: a split balance message can arrive with no
+    // greeting and no preamble, so the clue is the clause itself.
     if (normalized.contains('remaining package balance') ||
         normalized.contains('package balance is') ||
-        normalized.contains('valid until')) {
+        normalized.toLowerCase().contains('valid until') ||
+        normalized.toLowerCase().contains('validity until') ||
+        normalized.toLowerCase().contains('expiry date on') ||
+        normalized.toLowerCase().contains('remaining amount')) {
       return _parseResourceBalance(message, normalized);
     }
 
@@ -153,60 +158,147 @@ class EthioTelecomParser implements SmsParser {
     );
   }
 
+  /// Reads every resource clause in a balance message.
+  ///
+  /// Ethio Telecom's balance reply is one long text listing each bundle, and
+  /// it does not always arrive whole: the network splits it, so a message can
+  /// begin mid-sentence with no greeting and no "remaining balance" preamble.
+  /// Matching whole templates therefore fails on most of them.
+  ///
+  /// Instead every clause is scanned independently for
+  /// `<amount> <unit> ... <expiry>`. A fragment yields what it contains, and a
+  /// whole message yields all of them, with no special casing between the
+  /// two.
   ParseResult _parseResourceBalance(SmsMessage message, String text) {
-    // Example: Dear customer, your remaining package balance is: 1,229 MB valid until 2026-11-25 23:59:59; 45 MIN valid until 2026-11-25 23:59:59; 30 SMS valid until 2026-11-25 23:59:59.
-    final resourceRegex = RegExp(
-      r'([\d,]+(?:\.\d+)?)\s*(MB|GB|KB|MIN|MINUTE|SMS)(?:\s+valid until\s+([\d-]+\s+[\d:]+))?',
-      caseSensitive: false,
-    );
-
-    final matches = resourceRegex.allMatches(text);
     final packages = <ParsedPackage>[];
+    final now = DateTime.now().toUtc();
 
-    for (final match in matches) {
-      final amountStr = match.group(1)?.replaceAll(',', '');
-      final amount = double.tryParse(amountStr ?? '') ?? 0.0;
-      final rawUnit = match.group(2)?.toUpperCase() ?? '';
-      final expiryStr = match.group(3);
-      final expiresAt = expiryStr != null
-          ? NormalizationUtils.parseDateTime(expiryStr)
-          : null;
+    // Clauses are separated by semicolons. Splitting first keeps an expiry
+    // date tied to the amount it belongs to, instead of letting a later
+    // date attach itself to an earlier figure.
+    for (final clause in text.split(';')) {
+      final expiresAt = _expiryIn(clause);
+      final packageName = _packageNameIn(clause);
 
-      String unit = rawUnit;
-      if (unit == 'MINUTE') unit = 'MIN';
-
-      final resourceType = ResourceType.fromString(unit);
-
-      packages.add(
-        ParsedPackage(
-          id: _uuid.v4(),
-          messageId: message.id,
-          resourceType: resourceType,
-          remainingAmount: amount,
-          unit: unit,
-          observedAt: message.receivedAt,
-          expiresAt: expiresAt,
-          createdAt: DateTime.now().toUtc(),
-        ),
-      );
+      for (final reading in _readingsIn(clause)) {
+        packages.add(
+          ParsedPackage(
+            id: _uuid.v4(),
+            messageId: message.id,
+            resourceType: reading.type,
+            remainingAmount: reading.amount,
+            unit: reading.unit,
+            observedAt: message.receivedAt,
+            expiresAt: expiresAt,
+            packageName: packageName,
+            createdAt: now,
+          ),
+        );
+      }
     }
 
     if (packages.isEmpty) {
       return ParseResult.unrecognized(
         provider: provider,
         parserVersion: version,
-        warnings: ['Could not extract any resource balances from Ethio Telecom message'],
+        warnings: ['No resource amounts found in this Ethio Telecom message.'],
       );
     }
 
+    // An expiry-less reading is still a real figure, so it is kept and the
+    // result marked partial rather than discarded.
+    final missingExpiry = packages.any((package) => package.expiresAt == null);
+
     return ParseResult(
-      status: ParseStatus.parsed,
+      status: missingExpiry ? ParseStatus.partial : ParseStatus.parsed,
       provider: provider,
       category: MessageCategory.telecom,
       messageType: MessageType.packageBalance,
       parserVersion: version,
       packages: packages,
-      parsedAt: DateTime.now().toUtc(),
+      warnings: missingExpiry
+          ? const ['Some resources did not state an expiry.']
+          : const [],
+      parsedAt: now,
     );
+  }
+
+  /// "with expiry date on 2026-12-08 at 17:03:21", "valid until 2026-11-25
+  /// 23:59:59", "validity until 01/01/2037".
+  static final _expiryPattern = RegExp(
+    r'(?:valid until|validity until|with expiry date on|expiry date on|expires on)\s+'
+    r'([\d]{2,4}[-/][\d]{1,2}[-/][\d]{2,4})(?:\s+at\s+|\s+)?([\d]{1,2}:[\d]{2}(?::[\d]{2})?)?',
+    caseSensitive: false,
+  );
+
+  static DateTime? _expiryIn(String clause) {
+    final match = _expiryPattern.firstMatch(clause);
+    if (match == null) return null;
+    final date = match.group(1)!;
+    final time = match.group(2);
+    return NormalizationUtils.parseDateTime(time == null ? date : '$date $time');
+  }
+
+  /// The bundle this clause belongs to, where the clause names one.
+  static final _packageNamePattern = RegExp(
+    r'from\s+(.+?)\s+to expire after',
+    caseSensitive: false,
+  );
+
+  static String? _packageNameIn(String clause) {
+    final name = _packageNamePattern.firstMatch(clause)?.group(1)?.trim();
+    if (name == null || name.isEmpty) return null;
+    return name.replaceAll(RegExp(r'\s+'), ' ');
+  }
+
+  /// A reading, and only a reading.
+  ///
+  /// The amount must be immediately followed by its expiry phrase. That
+  /// anchor is what separates a balance from the bundle's own name: these
+  /// messages are full of quantities like "Monthly student pack 1.2GB +
+  /// 120SMS + 1.2GB night bonus plus 250MB", and reading those as balances
+  /// would invent allowances the customer does not have.
+  static final _readingPattern = RegExp(
+    r'(?:(\d+)\s*minutes?\s*and\s*(\d+)\s*seconds?'
+    r'|(\d[\d,]*(?:\.\d+)?)\s*(MB|GB|KB|SMS|MINUTES?|MIN|Birr))'
+    r'\s*(?=(?:and\s+|with\s+)?(?:expiry date on|valid until|validity until))',
+    caseSensitive: false,
+  );
+
+  static List<({double amount, String unit, ResourceType type})> _readingsIn(
+    String clause,
+  ) {
+    final readings = <({double amount, String unit, ResourceType type})>[];
+
+    for (final match in _readingPattern.allMatches(clause)) {
+      final minutes = match.group(1);
+      if (minutes != null) {
+        // "438 minute and 56 second": the seconds matter, so they are kept
+        // as a fraction rather than dropped.
+        final whole = int.tryParse(minutes) ?? 0;
+        final seconds = int.tryParse(match.group(2) ?? '0') ?? 0;
+        readings.add((
+          amount: whole + seconds / 60,
+          unit: 'min',
+          type: ResourceType.voice,
+        ));
+        continue;
+      }
+
+      final amount = double.tryParse(match.group(3)!.replaceAll(',', ''));
+      if (amount == null) continue;
+      final rawUnit = match.group(4)!.toUpperCase();
+
+      final (unit, type) = switch (rawUnit) {
+        'SMS' => ('SMS', ResourceType.sms),
+        'MIN' || 'MINUTE' || 'MINUTES' => ('min', ResourceType.voice),
+        'BIRR' => ('Birr', ResourceType.other),
+        _ => (rawUnit, ResourceType.data),
+      };
+
+      readings.add((amount: amount, unit: unit, type: type));
+    }
+
+    return readings;
   }
 }

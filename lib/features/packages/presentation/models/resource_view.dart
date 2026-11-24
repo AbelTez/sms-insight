@@ -3,7 +3,11 @@ enum ResourceKind {
   internet('Internet'),
   voice('Voice'),
   sms('SMS'),
-  nightData('Night data');
+  nightData('Night data'),
+
+  /// Anything measured in something else, such as a Birr-denominated bonus
+  /// fund. Kept visible rather than dropped: it is a real reported balance.
+  other('Other');
 
   const ResourceKind(this.label);
 

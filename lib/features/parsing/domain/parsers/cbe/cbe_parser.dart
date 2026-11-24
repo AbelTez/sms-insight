@@ -27,6 +27,32 @@ class CbeParser implements SmsParser {
   static final _forTransferTo = RegExp(r'for transfer to', caseSensitive: false);
   static final _paid = RegExp(r'(?:you have |)paid\s+ETB', caseSensitive: false);
 
+  /// "A debit transaction of ETB 500.00 has occurred on your account".
+  static final _debitTransaction = RegExp(
+    r'debit transaction of\s+ETB',
+    caseSensitive: false,
+  );
+
+  /// "You have successfully transferred ETB 300.00 from account A to account B".
+  static final _transferredOut = RegExp(
+    r'successfully transferred\s+ETB',
+    caseSensitive: false,
+  );
+
+  /// "You have received ETB 600.00 from account 19688 (Name)".
+  static final _receivedIn = RegExp(r'received\s+ETB', caseSensitive: false);
+
+  /// CBE names the other party in brackets after the account number.
+  static final _bracketedParty = RegExp(r'\(\s*([A-Za-z][^)]{2,})\)');
+
+  /// Neither template carries a "Ref:" field, but both link to a receipt
+  /// whose identifier is the provider's own reference, which is what
+  /// deduplication needs.
+  static final _receiptReference = RegExp(
+    r'(?:BranchReceipt/|mbreciept\.cbe\.com\.et/)([A-Za-z0-9-]{6,})',
+    caseSensitive: false,
+  );
+
   /// "by ABEBE BIKILA.", "from Hanna Girma on 21/11/2026".
   static final _creditedFrom = RegExp(
     r'(?:\bby|\bfrom)\s+([A-Za-z][^.]*?)(?:\s+on\s+\d|\.|$)',
@@ -76,6 +102,35 @@ class CbeParser implements SmsParser {
         amountKeyword: 'credited with',
         direction: TransactionDirection.incoming,
         messageType: MessageType.moneyReceived,
+      );
+    }
+    if (_receivedIn.hasMatch(text)) {
+      return _parseMovement(
+        message,
+        text,
+        amountKeyword: 'received',
+        direction: TransactionDirection.incoming,
+        messageType: MessageType.moneyReceived,
+      );
+    }
+    if (_transferredOut.hasMatch(text)) {
+      return _parseMovement(
+        message,
+        text,
+        amountKeyword: 'successfully transferred',
+        direction: TransactionDirection.outgoing,
+        messageType: MessageType.moneySent,
+      );
+    }
+    // Checked before the generic debit branch: this template says "debit
+    // transaction of", never "debited with".
+    if (_debitTransaction.hasMatch(text)) {
+      return _parseMovement(
+        message,
+        text,
+        amountKeyword: 'debit transaction of',
+        direction: TransactionDirection.debit,
+        messageType: MessageType.accountDebit,
       );
     }
     if (_debited.hasMatch(text) && _forTransferTo.hasMatch(text)) {
@@ -131,18 +186,24 @@ class CbeParser implements SmsParser {
 
     final String? counterparty;
     if (direction == TransactionDirection.incoming) {
-      counterparty = _creditedFrom.firstMatch(text)?.group(1)?.trim();
+      counterparty = _bracketedParty.firstMatch(text)?.group(1)?.trim() ??
+          _creditedFrom.firstMatch(text)?.group(1)?.trim();
     } else {
-      // A named recipient first; otherwise the terminal or merchant location,
-      // which is the only counterparty a cash or card debit states.
-      counterparty = _debitedTo.firstMatch(text)?.group(1)?.trim() ??
+      // A bracketed name is the clearest signal CBE gives; then a named
+      // recipient, then the terminal or merchant location, which is the only
+      // counterparty a cash or card debit states.
+      counterparty = _bracketedParty.firstMatch(text)?.group(1)?.trim() ??
+          _debitedTo.firstMatch(text)?.group(1)?.trim() ??
           _debitedAt.firstMatch(text)?.group(1)?.trim();
     }
 
     final occurredAt = TxPatterns.occurredAtIn(text);
-    final reference = TxPatterns.referenceIn(text);
+    final reference =
+        TxPatterns.referenceIn(text) ?? _receiptReference.firstMatch(text)?.group(1);
     final feeMinor = TxPatterns.amountMatching(text, TxPatterns.fee);
     final vatMinor = TxPatterns.amountMatching(text, TxPatterns.vat);
+    final otherChargesMinor = TxPatterns.amountMatching(text, TxPatterns.otherCharges);
+    final statedTotalMinor = TxPatterns.amountMatching(text, TxPatterns.statedTotal);
     final balanceMinor = TxPatterns.amountMatching(text, TxPatterns.balance);
 
     final assessment = assessTransactionFields(
@@ -160,10 +221,15 @@ class CbeParser implements SmsParser {
       currency: 'ETB',
       feeMinor: feeMinor,
       taxMinor: vatMinor,
-      // Only stated when the message stated a charge to add.
-      totalDebitMinor: direction == TransactionDirection.incoming || feeMinor == null
-          ? null
-          : amountMinor + feeMinor + (vatMinor ?? 0),
+      otherChargesMinor: otherChargesMinor,
+      // The provider's own total wins where it states one; otherwise a total
+      // is only derived from charges it actually stated.
+      totalDebitMinor: switch ((direction, statedTotalMinor, feeMinor)) {
+        (TransactionDirection.incoming, _, _) => null,
+        (_, final int stated, _) => stated,
+        (_, _, final int fee) => amountMinor + fee + (vatMinor ?? 0) + (otherChargesMinor ?? 0),
+        _ => null,
+      },
       counterpartyName: _cleanCounterparty(counterparty),
       reportedBalanceMinor: balanceMinor,
       transactionAt: occurredAt,

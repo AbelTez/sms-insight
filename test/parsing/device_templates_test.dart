@@ -1,0 +1,242 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sms_insight/features/messages/domain/sms_message.dart';
+import 'package:sms_insight/features/packages/domain/package_model.dart';
+import 'package:sms_insight/features/parsing/domain/parser_registry.dart';
+import 'package:sms_insight/features/parsing/domain/parser_result.dart';
+import 'package:sms_insight/features/transactions/domain/transaction_model.dart';
+
+/// Templates captured from a real handset, with names, account digits and
+/// receipt identifiers replaced. The wording, spacing and punctuation are
+/// reproduced exactly, because that is what the parsers match on.
+void main() {
+  final registry = ParserRegistry();
+
+  ParseResult parse(String sender, String body) {
+    final now = DateTime(2026, 11, 25, 1, 40);
+    return registry.parse(
+      SmsMessage(
+        id: 'm',
+        sender: sender,
+        body: body,
+        receivedAt: now,
+        fingerprint: 'f',
+        createdAt: now,
+      ),
+    );
+  }
+
+  group('Ethio Telecom balances', () {
+    // These arrive split across several messages, so a fragment can begin
+    // mid-sentence with no greeting at all.
+    const fragment =
+        'expire after 30 days  is 120 SMS with expiry date on 2026-12-08 at '
+        '17:03:21;  from Monthly student pack 1.2GB + 120SMS + 1.2GB night '
+        'bonus plus 250MB welcome back bonus from telebirr to expire after 30 '
+        'days  is 1229.000 MB with expiry date on 2026-12-06 at 13:26:53;';
+
+    test('reads a fragment that begins mid-sentence', () {
+      final result = parse('251994', fragment);
+
+      expect(result.status, ParseStatus.parsed);
+      expect(result.messageType, MessageType.packageBalance);
+      expect(result.packages, hasLength(2));
+
+      final sms = result.packages.firstWhere((p) => p.resourceType == ResourceType.sms);
+      expect(sms.remainingAmount, 120);
+      expect(sms.expiresAt, DateTime(2026, 12, 8, 17, 3, 21));
+
+      final data = result.packages.firstWhere((p) => p.resourceType == ResourceType.data);
+      expect(data.remainingAmount, 1229);
+      expect(data.unit, 'MB');
+      expect(data.expiresAt, DateTime(2026, 12, 6, 13, 26, 53));
+    });
+
+    test('does not read the bundle name as a balance', () {
+      final result = parse('251994', fragment);
+
+      // "Monthly student pack 1.2GB + 120SMS + 1.2GB night bonus plus 250MB"
+      // is the product's name. Reading those as allowances would invent data
+      // the customer does not have.
+      expect(result.packages, hasLength(2));
+      expect(
+        result.packages.map((p) => p.remainingAmount),
+        isNot(contains(1.2)),
+      );
+      expect(
+        result.packages.map((p) => p.remainingAmount),
+        isNot(contains(250)),
+      );
+    });
+
+    test('keeps the seconds on a voice balance', () {
+      final result = parse(
+        '251994',
+        ' from Monthly student pack 438Min +1.2GB + 180SMS + 438Min night '
+        'bonus plus 250MB welcome bonus from telebirr to expire after 30 days  '
+        'is 386 minute and 56 second with expiry date on 2026-12-21 at 19:07:00;',
+      );
+
+      final voice = result.packages.single;
+      expect(voice.resourceType, ResourceType.voice);
+      expect(voice.unit, 'min');
+      expect(voice.remainingAmount, closeTo(386 + 56 / 60, 0.0001));
+    });
+
+    test('names the bundle a reading belongs to', () {
+      final result = parse(
+        '251994',
+        'Dear Customer, your remaining amount  from Monthly student pack 1.2GB '
+        '+ 120SMS + 1.2GB night bonus plus 250MB welcome back bonus from '
+        'telebirr to expire after 30 days  is 1229.000 MB with expiry date on '
+        '2026-12-03 at 14:39:38;',
+      );
+
+      expect(result.packages.single.packageName, startsWith('Monthly student pack'));
+    });
+
+    test('reads a Birr bonus fund and its validity', () {
+      final result = parse(
+        '251994',
+        'Dear Customer,     your remaining amount from Bonus Fund is 0.00 Birr '
+        'and validity until 01/01/2037, From Win-back and Tele-birr.    '
+        'Thank you Ethio telecom.',
+      );
+
+      final fund = result.packages.single;
+      expect(fund.resourceType, ResourceType.other);
+      expect(fund.unit, 'Birr');
+      expect(fund.remainingAmount, 0);
+      expect(fund.expiresAt, DateTime(2037, 1, 1));
+    });
+  });
+
+  group('CBE', () {
+    test('debit transaction: three charges and the bank\'s own total', () {
+      final result = parse(
+        'CBE',
+        'Dear Customer A debit transaction of ETB 500.00 has occurred on your '
+        'account 1****0000. Service charge of ETB 10.00 and VAT(15%) of ETB '
+        '1.50 and Disaster Recovery(5%) of 0.50 with total of ETB 512.00. Your '
+        'current balance is ETB 659.61. Thanks for Banking with CBE. '
+        'https://mbreciept.cbe.com.et/v2-AAAABBBBCCCC',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.debit);
+      expect(tx.amountMinor, 50000);
+      expect(tx.feeMinor, 1000);
+      expect(tx.taxMinor, 150);
+      expect(tx.otherChargesMinor, 50);
+      // Stated by the bank, so it is used rather than recomputed.
+      expect(tx.totalDebitMinor, 51200);
+      expect(tx.reportedBalanceMinor, 65961);
+      // No "Ref:" field, but the receipt link carries the bank's identifier.
+      expect(tx.reference, 'v2-AAAABBBBCCCC');
+      // This template states no transaction date, so the parse is partial.
+      expect(result.status, ParseStatus.partial);
+    });
+
+    test('outgoing transfer names the recipient in brackets', () {
+      final result = parse(
+        'CBE',
+        'Dear Customer You have successfully transferred ETB 300.00 from '
+        'account 10000 to account 20000 (Sample Recipient Name). Service '
+        'charge of ETB 0.50 and VAT(15%) of ETB 0.08 and Disaster Recovery(5%) '
+        'of 0.03 with total of ETB 300.61. Your current balance is ETB 383.61.',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.outgoing);
+      expect(tx.amountMinor, 30000);
+      expect(tx.counterpartyName, 'Sample Recipient Name');
+      expect(tx.totalDebitMinor, 30061);
+      expect(tx.otherChargesMinor, 3);
+    });
+
+    test('incoming transfer names the sender in brackets', () {
+      final result = parse(
+        'CBE',
+        'Dear Customer You have received ETB 600.00 from account 30000 '
+        '(Sample Sender Name) to your account 10000. Your current balance is '
+        'ETB 734.83.',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.incoming);
+      expect(tx.amountMinor, 60000);
+      expect(tx.counterpartyName, 'Sample Sender Name');
+      expect(tx.reportedBalanceMinor, 73483);
+      // Nothing was charged on money coming in.
+      expect(tx.totalDebitMinor, isNull);
+    });
+
+    test('credit notice with a branch receipt reference', () {
+      final result = parse(
+        'CBE',
+        'Dear Mr Customer your Account 1****0000 has been credited with ETB '
+        '1000.00. Your Current Balance is ETB 1171.61. Thank you for Banking '
+        'with CBE! for Reciept '
+        'https://apps.cbe.com.et:100/BranchReceipt/FT26328K8H1R&95560000',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.incoming);
+      expect(tx.amountMinor, 100000);
+      expect(tx.reference, 'FT26328K8H1R');
+    });
+  });
+
+  group('Telebirr', () {
+    test('package purchase with a double-spaced reference', () {
+      final result = parse(
+        '127',
+        'Dear Customer\\nYou have paid ETB 10.00 for package Night Internet '
+        'package 1.2GB purchase made for 900000000 on 25/11/2026 00:48:53. '
+        'Your transaction number is  DKP2MFYWNG. Your current balance is ETB '
+        '374.43.To download your payment information please click this link: '
+        'https://transactioninfo.ethiotelecom.et/receipt/DKP2MFYWNG',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.payment);
+      expect(tx.amountMinor, 1000);
+      expect(tx.reference, 'DKP2MFYWNG');
+      expect(tx.reportedBalanceMinor, 37443);
+      expect(tx.transactionAt, DateTime(2026, 11, 25, 0, 48, 53));
+    });
+
+    test('transfer with charges written with double spaces', () {
+      final result = parse(
+        '127',
+        'Dear Customer \\nYou have transferred ETB 15.00 to Sample Person '
+        '(2519****0000) on 24/11/2026 16:44:34. Your transaction number is '
+        'DKO8LTACZ6. The service fee is  ETB 0.87 and  15% VAT on the service '
+        'fee is ETB 0.13. Your current E-Money Account  balance is ETB 384.43.',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.amountMinor, 1500);
+      expect(tx.feeMinor, 87);
+      expect(tx.taxMinor, 13);
+      expect(tx.counterpartyName, 'Sample Person');
+      expect(tx.counterpartyPhone, '2519****0000');
+      expect(tx.reportedBalanceMinor, 38443);
+      expect(result.status, ParseStatus.parsed);
+    });
+
+    test('incoming transfer with an extra code before the date', () {
+      final result = parse(
+        '127',
+        'Dear Customer \\nYou have received ETB 80.00 from Sample Sender'
+        '(2519****0000) 101703 on 09/11/2026 13:32:01. Your transaction number '
+        'is DK90W8UM80. Your current E-Money Account balance is ETB 378.00.',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.incoming);
+      expect(tx.amountMinor, 8000);
+      expect(tx.counterpartyName, 'Sample Sender');
+      expect(tx.reference, 'DK90W8UM80');
+    });
+  });
+}

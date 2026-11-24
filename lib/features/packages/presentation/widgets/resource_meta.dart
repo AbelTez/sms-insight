@@ -10,6 +10,7 @@ IconData resourceIcon(ResourceKind kind) {
     ResourceKind.voice => AppIcons.voice,
     ResourceKind.sms => AppIcons.sms,
     ResourceKind.nightData => AppIcons.nightData,
+    ResourceKind.other => AppIcons.provider,
   };
 }
 

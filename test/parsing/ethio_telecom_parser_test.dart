@@ -58,7 +58,7 @@ void main() {
 
       final voicePkg = packages.firstWhere((p) => p.resourceType == ResourceType.voice);
       expect(voicePkg.remainingAmount, 45.0);
-      expect(voicePkg.unit, 'MIN');
+      expect(voicePkg.unit, 'min');
 
       final smsPkg = packages.firstWhere((p) => p.resourceType == ResourceType.sms);
       expect(smsPkg.remainingAmount, 30.0);

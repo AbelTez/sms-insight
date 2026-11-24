@@ -20,7 +20,7 @@
         {
           "resourceType": "voice",
           "remainingAmount": 45.0,
-          "unit": "MIN"
+          "unit": "min"
         },
         {
           "resourceType": "sms",

@@ -113,8 +113,7 @@ class PackageRepository {
       ResourceType.voice => ResourceKind.voice,
       ResourceType.sms => ResourceKind.sms,
       ResourceType.nightData => ResourceKind.nightData,
-      // A resource the app has no presentation for is counted, not guessed at.
-      ResourceType.other => null,
+      ResourceType.other => ResourceKind.other,
     };
   }
 
