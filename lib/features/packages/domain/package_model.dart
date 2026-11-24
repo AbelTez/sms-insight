@@ -25,6 +25,23 @@ enum ResourceType {
   }
 }
 
+/// Lifecycle of a package instance, as far as messages have revealed it.
+enum PackageStatus {
+  active,
+  expired,
+  exhausted,
+  unknown;
+
+  static PackageStatus fromString(String? value) {
+    return switch (value?.toLowerCase().trim()) {
+      'active' => PackageStatus.active,
+      'expired' => PackageStatus.expired,
+      'exhausted' => PackageStatus.exhausted,
+      _ => PackageStatus.unknown,
+    };
+  }
+}
+
 /// Represents an observed telecom package / resource balance
 class ParsedPackage {
   final String id;

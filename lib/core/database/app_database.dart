@@ -1,0 +1,49 @@
+import 'package:drift/drift.dart';
+import 'package:drift_flutter/drift_flutter.dart';
+
+// Imported for the generated part file, which resolves types against this
+// library rather than against the table definitions.
+import '../../features/alerts/domain/alert_model.dart';
+import '../../features/packages/domain/package_model.dart';
+import '../../features/parsing/domain/message_source.dart';
+import '../../features/parsing/domain/parser_result.dart';
+import '../../features/parsing/domain/provider_directory.dart';
+import '../../features/transactions/domain/transaction_model.dart';
+import 'converters.dart';
+
+import 'tables/alert_tables.dart';
+import 'tables/message_tables.dart';
+import 'tables/package_tables.dart';
+import 'tables/transaction_tables.dart';
+
+export 'tables/alert_tables.dart';
+export 'tables/message_tables.dart';
+export 'tables/package_tables.dart';
+export 'tables/transaction_tables.dart';
+
+part 'app_database.g.dart';
+
+/// The local database. Everything the app knows lives here, on the device.
+@DriftDatabase(
+  tables: [Messages, Transactions, PackageInstances, PackageBalances, Alerts, ParseAttempts],
+)
+class AppDatabase extends _$AppDatabase {
+  /// Opens the on-device database.
+  AppDatabase() : super(driftDatabase(name: 'sms_insight'));
+
+  /// For tests, which pass an in-memory executor.
+  AppDatabase.withExecutor(super.executor);
+
+  @override
+  int get schemaVersion => 1;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    beforeOpen: (details) async {
+      // Off by default in SQLite, and the derived tables rely on it: deleting
+      // a message must take its transactions, balances and alerts with it, or
+      // "delete my data" would leave the figures behind.
+      await customStatement('PRAGMA foreign_keys = ON');
+    },
+  );
+}

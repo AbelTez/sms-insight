@@ -114,8 +114,9 @@ class TelebirrParser implements SmsParser {
     );
   }
 
-  /// Transfers, payments and anything else shaped as "<verb> ETB <amount>
-  /// <to|from> <party> on <date>", which is every Telebirr money template.
+  /// Transfers, payments and anything else shaped as
+  /// `<verb> ETB <amount> <to|from> <party> on <date>`, which is every
+  /// Telebirr money template.
   ParseResult _parseTransfer(
     SmsMessage message,
     String text, {
