@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'features/ingestion/presentation/ingestion_drainer.dart';
 import 'routing/app_router.dart';
 import 'shared/theme/app_theme.dart';
 
@@ -23,6 +24,9 @@ class _SmsInsightAppState extends State<SmsInsightApp> {
       // Pinned to light until the dark palette is designed properly.
       themeMode: ThemeMode.light,
       routerConfig: _router,
+      // Above every route, so staged messages are imported regardless of
+      // which screen the app happens to open on.
+      builder: (context, child) => IngestionDrainer(child: child ?? const SizedBox.shrink()),
     );
   }
 }

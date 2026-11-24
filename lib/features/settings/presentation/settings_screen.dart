@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/state/app_providers.dart';
+import '../../ingestion/domain/sms_gateway.dart';
 import '../data/data_management_repository.dart';
 
 import '../../../shared/theme/app_icons.dart';
@@ -93,10 +94,48 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return 'This deletes ${parts.join(', ')}. It cannot be undone.';
   }
 
+  /// Asks for the permission, then re-reads the capability so the row and
+  /// any prompt elsewhere update together.
+  Future<void> _requestReception() async {
+    final result = await ref.read(smsGatewayProvider).requestPermission();
+    ref.invalidate(ingestionCapabilityProvider);
+    if (!mounted) return;
+    if (result == IngestionCapability.active) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Messages will now be read as they arrive.')),
+      );
+    }
+  }
+
+  void _explainReception(IngestionCapability capability) {
+    _notYet(switch (capability) {
+      IngestionCapability.active =>
+        'Messages from supported providers are read as they arrive.',
+      IngestionCapability.permissionPermanentlyDenied =>
+        'Permission was denied. Enable SMS access for SMS Insight in Android '
+            'settings to build history.',
+      IngestionCapability.unsupported =>
+        'This device cannot hand messages to the app, so history stays empty.',
+      IngestionCapability.permissionRequired => 'Permission is needed first.',
+    });
+  }
+
+  String _receptionSubtitle(IngestionCapability capability) {
+    return switch (capability) {
+      IngestionCapability.active => 'On · verified provider addresses only',
+      IngestionCapability.permissionRequired => 'Off · tap to allow',
+      IngestionCapability.permissionPermanentlyDenied =>
+        'Blocked in Android settings',
+      IngestionCapability.unsupported => 'Not available on this device',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = theme.tokens;
+    final capability = ref.watch(ingestionCapabilityProvider).value ??
+        IngestionCapability.unsupported;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -179,11 +218,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               ),
               _SettingsRow(
                 icon: AppIcons.device,
-                label: 'Import method',
-                subtitle: 'Paste & share',
-                onTap: () => _notYet(
-                  'Paste and share-to-app are the only ingestion methods in this release.',
-                ),
+                label: 'Message reception',
+                subtitle: _receptionSubtitle(capability),
+                onTap: capability == IngestionCapability.permissionRequired
+                    ? _requestReception
+                    : () => _explainReception(capability),
                 trailing: const _Chevron(),
               ),
               _SettingsRow(

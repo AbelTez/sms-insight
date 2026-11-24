@@ -9,9 +9,30 @@ import 'package:sms_insight/features/ingestion/data/drift_message_store.dart';
 import 'package:sms_insight/features/ingestion/domain/ingest_message_use_case.dart';
 import 'package:sms_insight/features/messages/domain/sms_message.dart';
 import 'package:sms_insight/features/parsing/domain/message_source.dart';
+import 'package:sms_insight/features/ingestion/domain/sms_gateway.dart';
 import 'package:sms_insight/features/parsing/domain/normalization_utils.dart';
 
 import '../support/harness.dart';
+
+/// Reports a fixed capability and stages nothing, so navigation tests are not
+/// also testing the platform channel.
+class _StubGateway implements SmsGateway {
+  _StubGateway(this._capability);
+
+  final IngestionCapability _capability;
+
+  @override
+  Future<IngestionCapability> capability() async => _capability;
+
+  @override
+  Future<IngestionCapability> requestPermission() async => _capability;
+
+  @override
+  Future<List<StagedMessage>> pendingMessages() async => const [];
+
+  @override
+  Future<void> markImported(List<String> stagingIds) async {}
+}
 
 void main() {
   late AppDatabase db;
@@ -55,11 +76,17 @@ void main() {
     await receive('127', 'Your verification code is 456789. Do not share your OTP.');
   }
 
-  Future<void> pumpApp(WidgetTester tester) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    IngestionCapability capability = IngestionCapability.active,
+  }) async {
     await usePhoneSurface(tester);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [appDatabaseProvider.overrideWithValue(db)],
+        overrides: [
+          appDatabaseProvider.overrideWithValue(db),
+          smsGatewayProvider.overrideWithValue(_StubGateway(capability)),
+        ],
         child: const SmsInsightApp(),
       ),
     );
@@ -117,6 +144,11 @@ void main() {
       await skipOnboarding(tester);
 
       expect(find.text('No transactions yet'), findsOneWidget);
+      // Reception is on, so no prompt competes with the empty states.
+      expect(
+        find.text('Turn on message reading to build your history'),
+        findsNothing,
+      );
       expect(find.text('No package balances yet'), findsOneWidget);
       // No balance has been reported, so none is claimed.
       expect(find.text('No balance reported yet'), findsOneWidget);
@@ -127,6 +159,29 @@ void main() {
       await skipOnboarding(tester);
 
       expect(find.byType(Badge), findsNothing);
+    });
+  });
+
+  group('when reception is off', () {
+    testWidgets('the dashboard offers to turn it on', (tester) async {
+      await pumpApp(tester, capability: IngestionCapability.permissionRequired);
+      await skipOnboarding(tester);
+
+      expect(
+        find.text('Turn on message reading to build your history'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('settings says reception is off', (tester) async {
+      await pumpApp(tester, capability: IngestionCapability.permissionRequired);
+      await skipOnboarding(tester);
+
+      await tester.tap(tab('Settings'));
+      await pumpFrames(tester);
+
+      expect(find.text('Message reception'), findsOneWidget);
+      expect(find.text('Off · tap to allow'), findsOneWidget);
     });
   });
 

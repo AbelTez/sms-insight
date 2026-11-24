@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/state/app_providers.dart';
 import '../../../shared/widgets/async_view.dart';
+import '../../ingestion/domain/sms_gateway.dart';
 import '../../transactions/data/transaction_repository.dart';
 
 import '../../../core/formatting/formatters.dart';
@@ -71,6 +72,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final transactionsAsync = ref.watch(transactionsProvider(const TransactionQuery()));
     final resourcesAsync = ref.watch(resourcesProvider);
     final balance = ref.watch(latestReportedBalanceProvider).value;
+    final capability = ref.watch(ingestionCapabilityProvider).value;
 
     // One spinner until the first read lands, so an empty dashboard is never
     // mistaken for one that is still loading.
@@ -104,6 +106,23 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ),
+        // Without reception there is nothing to summarise, so the prompt
+        // comes before the figures rather than buried in settings.
+        if (capability == IngestionCapability.permissionRequired) ...[
+          SoftBanner(
+            icon: AppIcons.alerts,
+            iconColor: tokens.warning,
+            background: tokens.warningSoft,
+            title: 'Turn on message reading to build your history',
+            subtitle: 'Only messages from CBE, Telebirr and Ethio Telecom '
+                'addresses are recorded.',
+            onTap: () async {
+              await ref.read(smsGatewayProvider).requestPermission();
+              ref.invalidate(ingestionCapabilityProvider);
+            },
+          ),
+          const SizedBox(height: Gap.lg),
+        ],
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: _MoneyFlowCard(

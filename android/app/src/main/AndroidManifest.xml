@@ -1,4 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Reception is the only trusted way messages enter the app: it is what
+         supplies the originating address that makes a record verifiable.
+         Pasted text has no address and is never recorded. -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+
     <application
         android:label="sms_insight"
         android:name="${applicationName}"
@@ -25,6 +30,17 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Protected by BROADCAST_SMS so only the system can deliver here;
+             without it any app could forge a bank message. -->
+        <receiver
+            android:name=".sms.SmsReceiver"
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
+            <intent-filter>
+                <action android:name="android.provider.Telephony.SMS_RECEIVED"/>
+            </intent-filter>
+        </receiver>
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
