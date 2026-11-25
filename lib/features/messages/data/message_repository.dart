@@ -38,6 +38,7 @@ class MessageRepository {
       sender: message.sender ?? 'Unknown sender',
       provider: switch (message.provider) {
         ProviderType.cbe => 'CBE',
+        ProviderType.cbeBirr => 'CBE Birr',
         ProviderType.telebirr => 'Telebirr',
         ProviderType.ethioTelecom => 'Ethio Telecom',
         ProviderType.boa => 'Bank of Abyssinia',

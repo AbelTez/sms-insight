@@ -21,7 +21,6 @@ class CbeParser implements SmsParser {
 
   final _uuid = const Uuid();
 
-  static final _cbeBirr = RegExp(r'cbebirr', caseSensitive: false);
   static final _credited = RegExp(r'credited with\s+ETB', caseSensitive: false);
   static final _debited = RegExp(r'debited with\s+ETB', caseSensitive: false);
   static final _forTransferTo = RegExp(r'for transfer to', caseSensitive: false);
@@ -75,7 +74,7 @@ class CbeParser implements SmsParser {
   @override
   bool canParse(SmsMessage message) {
     final sender = message.sender?.toLowerCase().trim() ?? '';
-    if (sender == 'cbe' || sender == 'cbebirr' || sender.contains('commercial bank')) {
+    if (sender == 'cbe' || sender.contains('commercial bank')) {
       return true;
     }
     // Wording is only consulted when there is no sender to trust, and the
@@ -83,7 +82,6 @@ class CbeParser implements SmsParser {
     final body = message.body.toLowerCase();
     return body.contains('commercial bank of ethiopia') ||
         body.contains('banking with cbe') ||
-        body.contains('cbebirr') ||
         body.contains('cbe account');
   }
 
@@ -91,10 +89,6 @@ class CbeParser implements SmsParser {
   ParseResult parse(SmsMessage message) {
     final text = NormalizationUtils.normalizeText(message.body);
 
-    if (_cbeBirr.hasMatch(text) ||
-        (message.sender?.toLowerCase().contains('cbebirr') ?? false)) {
-      return _parseCbeBirr(message, text);
-    }
     if (_credited.hasMatch(text)) {
       return _parseMovement(
         message,
@@ -249,72 +243,7 @@ class CbeParser implements SmsParser {
     );
   }
 
-  ParseResult _parseCbeBirr(SmsMessage message, String text) {
-    final isIncoming = _credited.hasMatch(text) ||
-        RegExp(r'received\s+ETB', caseSensitive: false).hasMatch(text);
-
-    final amountMinor = TxPatterns.amountAfter(text, isIncoming ? 'received' : 'paid') ??
-        TxPatterns.amountAfter(text, isIncoming ? 'credited with' : 'debited with');
-
-    if (amountMinor == null) {
-      return ParseResult.unrecognized(
-        provider: provider,
-        parserVersion: version,
-        warnings: ['Could not read the amount from this CBEBirr message.'],
-      );
-    }
-
-    final partyMatch = RegExp(
-      r'(?:from|to)\s+(\S+)\s+on\s+\d',
-      caseSensitive: false,
-    ).firstMatch(text);
-
-    final occurredAt = TxPatterns.occurredAtIn(text);
-    final reference = TxPatterns.referenceIn(text);
-    final feeMinor = TxPatterns.amountMatching(text, TxPatterns.fee);
-    final balanceMinor = TxPatterns.amountMatching(text, TxPatterns.balance);
-
-    final assessment = assessTransactionFields(
-      occurredAt: occurredAt,
-      reference: reference,
-      reportedBalanceMinor: balanceMinor,
-    );
-
-    final party = partyMatch?.group(1)?.trim();
-    final looksLikePhone = party != null && RegExp(r'^[\d*+]').hasMatch(party);
-
-    final transaction = ParsedTransaction(
-      id: _uuid.v4(),
-      messageId: message.id,
-      provider: provider,
-      transactionDirection:
-          isIncoming ? TransactionDirection.incoming : TransactionDirection.payment,
-      amountMinor: amountMinor,
-      currency: 'ETB',
-      feeMinor: feeMinor,
-      totalDebitMinor: isIncoming || feeMinor == null ? null : amountMinor + feeMinor,
-      counterpartyName: looksLikePhone ? null : _cleanCounterparty(party),
-      counterpartyPhone:
-          looksLikePhone ? NormalizationUtils.maskPhoneNumber(party) : null,
-      reportedBalanceMinor: balanceMinor,
-      transactionAt: occurredAt,
-      reference: reference,
-      createdAt: DateTime.now().toUtc(),
-    );
-
-    return ParseResult(
-      status: assessment.status,
-      provider: provider,
-      category: MessageCategory.financial,
-      messageType: isIncoming ? MessageType.moneyReceived : MessageType.payment,
-      parserVersion: version,
-      transaction: transaction,
-      warnings: assessment.warnings,
-      parsedAt: DateTime.now().toUtc(),
-    );
-  }
-
-  /// Drops trailing noise the capture can pick up, and treats an empty result
+/// Drops trailing noise the capture can pick up, and treats an empty result
   /// as no counterparty rather than as a blank name.
   String? _cleanCounterparty(String? value) {
     if (value == null) return null;

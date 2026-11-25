@@ -92,6 +92,7 @@ class MessageSourcesScreen extends ConsumerWidget {
         children: [
           for (final option in const [
             ProviderType.cbe,
+            ProviderType.cbeBirr,
             ProviderType.telebirr,
             ProviderType.ethioTelecom,
             ProviderType.boa,
@@ -207,6 +208,7 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
               children: [
                 for (final option in const [
                   ProviderType.cbe,
+                  ProviderType.cbeBirr,
                   ProviderType.telebirr,
                   ProviderType.ethioTelecom,
                   ProviderType.boa,
@@ -424,6 +426,7 @@ class _BuiltInSenders extends StatelessWidget {
 String _providerLabel(ProviderType provider) {
   return switch (provider) {
     ProviderType.cbe => 'CBE',
+    ProviderType.cbeBirr => 'CBE Birr',
     ProviderType.telebirr => 'Telebirr',
     ProviderType.ethioTelecom => 'Ethio Telecom',
     ProviderType.boa => 'Bank of Abyssinia',

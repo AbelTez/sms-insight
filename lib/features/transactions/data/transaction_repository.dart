@@ -162,6 +162,7 @@ class ReportedBalance {
 String _providerLabel(ProviderType provider) {
   return switch (provider) {
     ProviderType.cbe => 'CBE',
+    ProviderType.cbeBirr => 'CBE Birr',
     ProviderType.telebirr => 'Telebirr',
     ProviderType.ethioTelecom => 'Ethio Telecom',
     ProviderType.boa => 'Bank of Abyssinia',

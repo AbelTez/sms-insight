@@ -69,15 +69,19 @@ class NormalizationUtils {
       return DateTime(year, month, day, hour, minute, second);
     }
 
-    // Try Ethiopian Bank format: DD/MM/YYYY HH:mm:ss or DD/MM/YYYY HH:mm
+    // Ethiopian bank format, with either separator and a two- or four-digit
+    // year: 22/11/2026, 24-11-2026 and 20/11/26 all appear in real messages.
     final dmyMatch = RegExp(
-      r'(\d{1,2})/(\d{1,2})/(\d{4})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
+      r'(\d{1,2})[/-](\d{1,2})[/-](\d{2,4})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?',
     ).firstMatch(cleaned);
 
     if (dmyMatch != null) {
       final day = int.parse(dmyMatch.group(1)!);
       final month = int.parse(dmyMatch.group(2)!);
-      final year = int.parse(dmyMatch.group(3)!);
+      final rawYear = int.parse(dmyMatch.group(3)!);
+      // A two-digit year is this century: these are transaction notices, not
+      // historical records.
+      final year = rawYear < 100 ? 2000 + rawYear : rawYear;
       final hour = dmyMatch.group(4) != null ? int.parse(dmyMatch.group(4)!) : 0;
       final minute = dmyMatch.group(5) != null ? int.parse(dmyMatch.group(5)!) : 0;
       final second = dmyMatch.group(6) != null ? int.parse(dmyMatch.group(6)!) : 0;

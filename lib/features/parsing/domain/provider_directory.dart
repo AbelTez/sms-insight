@@ -61,7 +61,8 @@ abstract final class ProviderDirectory {
   /// Entries must be confirmed against real messages before being added;
   /// a wrong entry here makes untrustworthy data look trustworthy.
   static const Map<ProviderType, Set<String>> senderAddresses = {
-    ProviderType.cbe: {'cbe', 'cbebirr', 'commercialbankofethiopia'},
+    ProviderType.cbe: {'cbe', 'commercialbankofethiopia'},
+    ProviderType.cbeBirr: {'cbebirr', 'cbe-birr', 'cbebirrr'},
     ProviderType.telebirr: {'telebirr', '127'},
     ProviderType.ethioTelecom: {'ethiotelecom', 'ethiotel', '994', '804'},
     // Bank of Abyssinia. Its short code is not confirmed here, so if messages
@@ -76,9 +77,9 @@ abstract final class ProviderDirectory {
     ProviderType.cbe: {
       'commercial bank of ethiopia',
       'banking with cbe',
-      'cbebirr',
       'cbe account',
     },
+    ProviderType.cbeBirr: {'cbebirr', 'cbe birr', 'የcbe birr'},
     ProviderType.telebirr: {'telebirr', 'e-money account'},
     ProviderType.ethioTelecom: {'ethio telecom', 'package balance', 'ethiotelecom'},
     ProviderType.boa: {'bank of abyssinia', 'bankofabyssinia.com', 'boa mobile banking'},

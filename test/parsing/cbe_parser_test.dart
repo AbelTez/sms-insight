@@ -17,7 +17,7 @@ void main() {
   });
 
   group('CbeParser', () {
-    test('canParse identifies CBE or CBEBirr sender or content', () {
+    test('canParse identifies CBE, and leaves CBE Birr alone', () {
       final msg = SmsMessage(
         id: '1',
         sender: 'CBE',
@@ -28,15 +28,17 @@ void main() {
       );
       expect(parser.canParse(msg), isTrue);
 
+      // CBE Birr is a different wallet with its own balance, so this parser
+      // must not claim it.
       final birrMsg = SmsMessage(
         id: '2',
         sender: 'CBEBirr',
-        body: 'You have received ETB 300.00',
+        body: 'You have received ETB 300.00. CBEBirr',
         receivedAt: DateTime.now(),
         fingerprint: 'fp',
         createdAt: DateTime.now(),
       );
-      expect(parser.canParse(birrMsg), isTrue);
+      expect(parser.canParse(birrMsg), isFalse);
     });
 
     test('parses credited bank account transfer (cbe_credited_001)', () {
@@ -120,28 +122,5 @@ void main() {
       expect(tx.reportedBalanceMinor, 1224575);
     });
 
-    test('parses CBEBirr incoming transfer (cbe_cbebirr_received_001)', () {
-      final fixture = fixtures.firstWhere((f) => f['id'] == 'cbe_cbebirr_received_001');
-      final msg = SmsMessage(
-        id: fixture['id'],
-        sender: fixture['sender'],
-        body: fixture['rawBody'],
-        receivedAt: DateTime.parse(fixture['receivedAt']),
-        fingerprint: 'fp',
-        createdAt: DateTime.now(),
-      );
-
-      final result = parser.parse(msg);
-
-      expect(result.status, ParseStatus.parsed);
-      expect(result.messageType, MessageType.moneyReceived);
-
-      final tx = result.transaction;
-      expect(tx, isNotNull);
-      expect(tx!.amountMinor, 30000);
-      expect(tx.counterpartyPhone, '2519****8888');
-      expect(tx.reference, 'CB123456');
-      expect(tx.reportedBalanceMinor, 150000);
-    });
   });
 }

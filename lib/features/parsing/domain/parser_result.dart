@@ -8,6 +8,10 @@ import '../../alerts/domain/alert_model.dart';
 /// Supported SMS Service Providers
 enum ProviderType {
   cbe,
+
+  /// CBE Birr is a separate wallet from a CBE bank account, with its own
+  /// balance, so it is its own provider rather than a CBE template.
+  cbeBirr,
   telebirr,
   ethioTelecom,
   boa,
@@ -16,6 +20,10 @@ enum ProviderType {
   static ProviderType fromString(String? value) {
     if (value == null) return ProviderType.unknown;
     final lower = value.toLowerCase().trim();
+    // Checked before CBE: "cbebirr" contains "cbe".
+    if (lower.replaceAll(RegExp(r'[^a-z]'), '').contains('cbebirr')) {
+      return ProviderType.cbeBirr;
+    }
     if (lower == 'cbe' || lower.contains('commercial bank')) {
       return ProviderType.cbe;
     }
