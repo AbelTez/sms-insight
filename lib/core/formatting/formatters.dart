@@ -40,17 +40,50 @@ String formatSmsDate(DateTime utcOrLocal, {DateTime? now}) {
 /// Absolute stamp used for expiry, where ambiguity is not acceptable.
 String formatExpiry(DateTime when) => _fullStamp.format(when.toLocal());
 
-/// Whole days until [when], rounded up, so "expires in 1 day" covers anything
-/// still live today.
+/// Calendar days from today until [when], in the phone's own zone.
+///
+/// Counted between dates rather than as elapsed hours. Rounding fractional
+/// hours up meant a package expiring on the 26th read as four days away on
+/// the 23rd, because 3.4 days became 4. People count the nights in between,
+/// so tomorrow is one day whatever the clock says.
 int daysUntil(DateTime when, {DateTime? now}) {
-  final reference = now ?? DateTime.now();
-  if (!when.isAfter(reference)) return 0;
-  return (when.difference(reference).inMinutes / (60 * 24)).ceil();
+  final reference = (now ?? DateTime.now()).toLocal();
+  final target = when.toLocal();
+  final today = DateTime(reference.year, reference.month, reference.day);
+  final day = DateTime(target.year, target.month, target.day);
+  return day.difference(today).inDays;
 }
 
-String formatDaysLeft(int days) {
-  if (days <= 0) return 'Expired';
-  return 'Expires in $days ${days == 1 ? 'day' : 'days'}';
+/// Whether the moment has already passed.
+///
+/// Separate from [daysUntil] because a package expiring at 23:59 tonight and
+/// one that lapsed at 09:00 this morning are both zero days away, and only
+/// one of them is still usable.
+bool hasExpired(DateTime when, {DateTime? now}) {
+  return !when.toLocal().isAfter((now ?? DateTime.now()).toLocal());
+}
+
+/// "Expired", "Expires today", "Expires tomorrow", "Expires in 3 days".
+///
+/// Named days rather than a bare count: "in 1 day" leaves the reader working
+/// out whether that means tonight or tomorrow.
+String formatDaysLeft(DateTime when, {DateTime? now}) {
+  if (hasExpired(when, now: now)) return 'Expired';
+
+  final days = daysUntil(when, now: now);
+  return switch (days) {
+    <= 0 => 'Expires today',
+    1 => 'Expires tomorrow',
+    _ => 'Expires in $days days',
+  };
+}
+
+/// The compact form for a card corner: "Today", "1d", "3d".
+String formatDaysLeftShort(DateTime when, {DateTime? now}) {
+  if (hasExpired(when, now: now)) return 'Expired';
+
+  final days = daysUntil(when, now: now);
+  return days <= 0 ? 'Today' : '${days}d';
 }
 
 final DateFormat _headerDate = DateFormat('EEEE, d MMMM');

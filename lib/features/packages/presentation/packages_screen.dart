@@ -123,7 +123,7 @@ class _ResourceCard extends StatelessWidget {
           ),
           const SizedBox(height: Gap.sm),
           Text(
-            expiresAt != null ? formatDaysLeft(daysUntil(expiresAt)) : 'No expiry reported',
+            expiresAt != null ? formatDaysLeft(expiresAt) : 'No expiry reported',
             textAlign: TextAlign.center,
             style: AppText.xxs.copyWith(
               fontWeight: FontWeight.w700,

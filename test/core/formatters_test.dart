@@ -78,22 +78,40 @@ void main() {
     });
   });
 
-  group('daysUntil', () {
+  group('counting down to expiry', () {
     final now = DateTime(2026, 11, 23, 12, 0);
 
-    test('rounds up so anything still live today counts as a day', () {
+    test('counts calendar days, not elapsed hours', () {
+      // The old rounding made this four, because 3.4 days became 4. Someone
+      // reading it counts the nights: the 26th is three days from the 23rd.
+      expect(daysUntil(DateTime(2026, 11, 26, 23, 59), now: now), 3);
       expect(daysUntil(DateTime(2026, 11, 24, 6, 0), now: now), 1);
-      expect(daysUntil(DateTime(2026, 11, 26, 23, 59), now: now), 4);
+      expect(daysUntil(DateTime(2026, 11, 23, 23, 59), now: now), 0);
     });
 
-    test('is zero once passed', () {
-      expect(daysUntil(DateTime(2026, 11, 23, 11, 0), now: now), 0);
+    test('an expiry already past counts as behind us', () {
+      expect(daysUntil(DateTime(2026, 11, 22, 23, 0), now: now), -1);
+      expect(hasExpired(DateTime(2026, 11, 23, 11, 0), now: now), isTrue);
+      expect(hasExpired(DateTime(2026, 11, 23, 13, 0), now: now), isFalse);
+    });
+
+    test('names the day instead of leaving a bare count', () {
+      expect(formatDaysLeft(DateTime(2026, 11, 23, 23, 59), now: now), 'Expires today');
+      expect(formatDaysLeft(DateTime(2026, 11, 24, 6, 0), now: now), 'Expires tomorrow');
+      expect(formatDaysLeft(DateTime(2026, 11, 26, 23, 59), now: now), 'Expires in 3 days');
+    });
+
+    test('says expired once the moment has passed, even today', () {
+      expect(formatDaysLeft(DateTime(2026, 11, 23, 11, 0), now: now), 'Expired');
+      expect(formatDaysLeft(DateTime(2026, 11, 20, 8, 0), now: now), 'Expired');
+    });
+
+    test('the compact form fits a card corner', () {
+      expect(formatDaysLeftShort(DateTime(2026, 11, 23, 23, 59), now: now), 'Today');
+      expect(formatDaysLeftShort(DateTime(2026, 11, 24, 6, 0), now: now), '1d');
+      expect(formatDaysLeftShort(DateTime(2026, 11, 26, 23, 59), now: now), '3d');
+      expect(formatDaysLeftShort(DateTime(2026, 11, 22, 8, 0), now: now), 'Expired');
     });
   });
 
-  test('formatDaysLeft reads naturally and marks expiry', () {
-    expect(formatDaysLeft(1), 'Expires in 1 day');
-    expect(formatDaysLeft(3), 'Expires in 3 days');
-    expect(formatDaysLeft(0), 'Expired');
-  });
 }

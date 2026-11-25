@@ -165,8 +165,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             icon: AppIcons.warning,
             iconColor: tokens.warning,
             background: tokens.warningSoft,
-            title: '${expiring.name ?? expiring.kind.label} '
-                '${daysUntil(expiring.expiresAt!) <= 1 ? 'expires tomorrow' : 'expires soon'}',
+            title: '${expiring.name ?? expiring.kind.label} · '
+                '${formatDaysLeft(expiring.expiresAt!).toLowerCase()}',
             subtitle: '${formatQuantity(expiring.remaining)} ${expiring.unit} left · '
                 '${formatExpiry(expiring.expiresAt!)}',
             onTap: widget.onSeeAlerts,
@@ -466,7 +466,7 @@ class _ResourceMiniCard extends StatelessWidget {
                 Icon(resourceIcon(resource.kind), size: 16, color: theme.colorScheme.primary),
                 const Spacer(),
                 Text(
-                  expiresAt != null ? '${daysUntil(expiresAt)}d left' : 'No expiry',
+                  expiresAt != null ? formatDaysLeftShort(expiresAt) : 'No expiry',
                   style: AppText.micro.copyWith(
                     fontWeight: FontWeight.w700,
                     color: expiresAt != null
