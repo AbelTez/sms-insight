@@ -1,22 +1,28 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/state/app_providers.dart';
 import 'features/ingestion/presentation/ingestion_drainer.dart';
 import 'routing/app_router.dart';
 import 'shared/theme/app_theme.dart';
 
-class SmsInsightApp extends StatefulWidget {
+class SmsInsightApp extends ConsumerStatefulWidget {
   const SmsInsightApp({super.key});
 
   @override
-  State<SmsInsightApp> createState() => _SmsInsightAppState();
+  ConsumerState<SmsInsightApp> createState() => _SmsInsightAppState();
 }
 
-class _SmsInsightAppState extends State<SmsInsightApp> {
-  final GoRouter _router = createRouter();
+class _SmsInsightAppState extends ConsumerState<SmsInsightApp> {
+  late final GoRouter _router = createRouter(ref);
 
   @override
   Widget build(BuildContext context) {
+    // The profile decides whether onboarding is shown, so the router has to
+    // reconsider when it arrives, and again if the user clears their data.
+    ref.listen(userProfileProvider, (_, _) => _router.refresh());
+
     return MaterialApp.router(
       title: 'SMS Insight',
       debugShowCheckedModeBanner: false,

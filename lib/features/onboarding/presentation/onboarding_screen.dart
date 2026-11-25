@@ -1,4 +1,7 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../../core/state/app_providers.dart';
 
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
@@ -10,16 +13,41 @@ import '../../../shared/widgets/app_buttons.dart';
 ///
 /// No permission is requested here. The MVP ingests messages the user pastes
 /// or shares, so there is nothing to grant up front.
-class OnboardingScreen extends StatefulWidget {
-  const OnboardingScreen({super.key, required this.onDone});
-
-  final VoidCallback onDone;
+class OnboardingScreen extends ConsumerStatefulWidget {
+  const OnboardingScreen({super.key});
 
   @override
-  State<OnboardingScreen> createState() => _OnboardingScreenState();
+  ConsumerState<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _OnboardingScreenState extends State<OnboardingScreen> {
+class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
+  final TextEditingController _name = TextEditingController();
+  final TextEditingController _phone = TextEditingController();
+  bool _saving = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  bool get _onDetailsStep => _index == _steps.length;
+
+  bool get _canFinish => _name.text.trim().isNotEmpty;
+
+  /// Saving the profile is what completes onboarding: its presence is the
+  /// record that this was done, so there is no flag to fall out of step.
+  Future<void> _finish() async {
+    if (!_canFinish || _saving) return;
+    setState(() => _saving = true);
+    await ref.read(userProfileRepositoryProvider).save(
+      name: _name.text,
+      primaryPhone: _phone.text,
+    );
+    // The router moves on by itself once the profile exists.
+  }
+
   static const _steps = <_OnboardingStep>[
     _OnboardingStep(
       icon: AppIcons.onboardingIntro,
@@ -52,10 +80,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   int _index = 0;
 
   void _next() {
-    if (_index < _steps.length - 1) {
-      setState(() => _index++);
+    if (_onDetailsStep) {
+      _finish();
     } else {
-      widget.onDone();
+      setState(() => _index++);
     }
   }
 
@@ -63,8 +91,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = theme.tokens;
-    final step = _steps[_index];
-    final isLast = _index == _steps.length - 1;
+    final step = _onDetailsStep ? _detailsStep : _steps[_index];
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(Gap.xl, 40, Gap.xl, Gap.xl),
@@ -82,16 +109,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 ),
               ),
               const Spacer(),
-              TextButton(
-                onPressed: widget.onDone,
-                child: Text(
-                  'Skip',
-                  style: AppText.xs.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: theme.colorScheme.onSurfaceVariant,
+              if (!_onDetailsStep)
+                TextButton(
+                  // Skips the explanations, not the details: the app needs a
+                  // name before it can greet anyone.
+                  onPressed: () => setState(() => _index = _steps.length),
+                  child: Text(
+                    'Skip',
+                    style: AppText.xs.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
           Expanded(
@@ -123,6 +153,37 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
                 ),
+                if (_onDetailsStep) ...[
+                  const SizedBox(height: Gap.xl),
+                  TextField(
+                    controller: _name,
+                    textCapitalization: TextCapitalization.words,
+                    onChanged: (_) => setState(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'Your name',
+                      hintText: 'Abel',
+                    ),
+                  ),
+                  const SizedBox(height: Gap.lg),
+                  TextField(
+                    controller: _phone,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Your phone number (optional)',
+                      hintText: '09xxxxxxxx',
+                    ),
+                  ),
+                  const SizedBox(height: Gap.md),
+                  Text(
+                    'Your number lets the app tell a package you bought for '
+                    'yourself from one you bought for someone else. Both stay '
+                    'on this phone.',
+                    style: AppText.xs.copyWith(
+                      height: 1.5,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 if (step.providers != null) ...[
                   const SizedBox(height: Gap.xl),
                   Wrap(
@@ -156,10 +217,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
           Semantics(
-            label: 'Step ${_index + 1} of ${_steps.length}',
+            label: 'Step ${_index + 1} of ${_steps.length + 1}',
             child: Row(
               children: [
-                for (var i = 0; i < _steps.length; i++)
+                for (var i = 0; i <= _steps.length; i++)
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
                     child: AnimatedContainer(
@@ -176,7 +237,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
           const SizedBox(height: Gap.xl),
-          PrimaryButton(label: isLast ? 'Get started' : 'Continue', onPressed: _next),
+          PrimaryButton(
+            label: _onDetailsStep ? 'Get started' : 'Continue',
+            onPressed: _onDetailsStep && (!_canFinish || _saving) ? null : _next,
+          ),
           const SizedBox(height: Gap.md),
           Center(
             child: Text(
@@ -189,6 +253,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 }
+
+/// The closing step, where the app asks who it is for.
+const _detailsStep = _OnboardingStep(
+  icon: AppIcons.shieldCheck,
+  title: 'Who is this for?',
+  body: 'So the app can greet you and recognise your own number in messages.',
+);
 
 class _OnboardingStep {
   const _OnboardingStep({

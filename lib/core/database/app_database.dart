@@ -14,12 +14,14 @@ import 'converters.dart';
 import 'tables/alert_tables.dart';
 import 'tables/message_tables.dart';
 import 'tables/package_tables.dart';
+import 'tables/profile_tables.dart';
 import 'tables/sender_tables.dart';
 import 'tables/transaction_tables.dart';
 
 export 'tables/alert_tables.dart';
 export 'tables/message_tables.dart';
 export 'tables/package_tables.dart';
+export 'tables/profile_tables.dart';
 export 'tables/sender_tables.dart';
 export 'tables/transaction_tables.dart';
 
@@ -35,6 +37,7 @@ part 'app_database.g.dart';
     Alerts,
     ParseAttempts,
     TrustedSenders,
+    Profiles,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -45,7 +48,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.withExecutor(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -55,6 +58,11 @@ class AppDatabase extends _$AppDatabase {
       // count as verified.
       if (from < 2) {
         await m.createTable(trustedSenders);
+      }
+      // 3 adds the user's profile. An existing install has none, so it is
+      // asked for once, on the next launch.
+      if (from < 3) {
+        await m.createTable(profiles);
       }
     },
     beforeOpen: (details) async {

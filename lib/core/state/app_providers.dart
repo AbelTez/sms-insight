@@ -8,6 +8,8 @@ import '../../features/ingestion/domain/drain_staged_messages_use_case.dart';
 import '../../features/ingestion/domain/ingest_message_use_case.dart';
 import '../../features/ingestion/domain/sms_gateway.dart';
 import '../../features/messages/data/message_repository.dart';
+import '../../features/onboarding/data/user_profile_repository.dart';
+import '../../features/onboarding/domain/user_profile.dart';
 import '../../features/messages/presentation/models/message_view.dart';
 import '../../features/packages/data/package_repository.dart';
 import '../../features/settings/data/data_management_repository.dart';
@@ -44,6 +46,17 @@ final messageRepositoryProvider = Provider<MessageRepository>(
 
 final dataManagementRepositoryProvider = Provider<DataManagementRepository>(
   (ref) => DataManagementRepository(ref.watch(appDatabaseProvider)),
+);
+
+final userProfileRepositoryProvider = Provider<UserProfileRepository>(
+  (ref) => UserProfileRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// The person using the app, or null before onboarding.
+///
+/// Also the gate on onboarding: no profile means it has not been done.
+final userProfileProvider = StreamProvider<UserProfile?>(
+  (ref) => ref.watch(userProfileRepositoryProvider).watchProfile(),
 );
 
 final trustedSenderRepositoryProvider = Provider<TrustedSenderRepository>(

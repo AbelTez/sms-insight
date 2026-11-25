@@ -6,16 +6,18 @@ class DataManagementRepository {
 
   final AppDatabase _db;
 
-  /// Deletes everything.
+  /// Deletes everything, including who the user is.
   ///
-  /// Only the message table is cleared: foreign keys cascade to transactions,
-  /// balances, alerts and parse attempts, so one statement cannot leave
-  /// figures behind without the messages that justified them. Package
-  /// instances are not owned by a message, so they are cleared explicitly.
+  /// Foreign keys cascade from messages to transactions, balances, alerts and
+  /// parse attempts, so one statement cannot leave figures behind without the
+  /// messages that justified them. Package instances and the profile are not
+  /// owned by a message, so they are cleared explicitly; leaving the profile
+  /// would return the user to a half-configured app rather than a fresh one.
   Future<void> clearAllLocalData() {
     return _db.transaction(() async {
       await _db.delete(_db.messages).go();
       await _db.delete(_db.packageInstances).go();
+      await _db.delete(_db.profiles).go();
     });
   }
 

@@ -1,5 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../core/state/app_providers.dart';
 
 import '../features/alerts/presentation/alerts_screen.dart';
 import '../features/dashboard/presentation/home_screen.dart';
@@ -19,6 +22,8 @@ import '../features/transactions/presentation/transactions_screen.dart';
 abstract final class Routes {
   const Routes._();
 
+  /// Shown only while the stored profile is being read.
+  static const splash = '/';
   static const onboarding = '/onboarding';
   static const home = '/home';
   static const transactions = '/transactions';
@@ -37,16 +42,41 @@ abstract final class Routes {
 /// Screens read their own data from providers; the router only wires
 /// navigation, so a screen can be tested without a router and the router has
 /// no knowledge of the database.
-GoRouter createRouter() {
+///
+/// Onboarding is gated on the stored profile rather than on a flag, so it
+/// appears once on a fresh install and never again, and reappears only if the
+/// user clears their data.
+GoRouter createRouter(WidgetRef ref) {
   return GoRouter(
-    initialLocation: Routes.onboarding,
+    initialLocation: Routes.splash,
+    redirect: (context, state) {
+      final profile = ref.read(userProfileProvider);
+
+      // Still reading: hold on the splash rather than flashing onboarding at
+      // someone who completed it long ago.
+      if (profile.isLoading) {
+        return state.matchedLocation == Routes.splash ? null : Routes.splash;
+      }
+
+      final isOnboarded = profile.value != null;
+      final atOnboarding = state.matchedLocation == Routes.onboarding;
+      final atSplash = state.matchedLocation == Routes.splash;
+
+      if (!isOnboarded) return atOnboarding ? null : Routes.onboarding;
+      if (atOnboarding || atSplash) return Routes.home;
+      return null;
+    },
     routes: [
       GoRoute(
+        path: Routes.splash,
+        builder: (context, state) => const Scaffold(
+          body: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+        ),
+      ),
+      GoRoute(
         path: Routes.onboarding,
-        builder: (context, state) => Scaffold(
-          body: SafeArea(
-            child: OnboardingScreen(onDone: () => context.go(Routes.home)),
-          ),
+        builder: (context, state) => const Scaffold(
+          body: SafeArea(child: OnboardingScreen()),
         ),
       ),
       StatefulShellRoute.indexedStack(

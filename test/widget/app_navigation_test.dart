@@ -8,6 +8,7 @@ import 'package:sms_insight/core/state/app_providers.dart';
 import 'package:sms_insight/features/ingestion/data/drift_message_store.dart';
 import 'package:sms_insight/features/ingestion/domain/ingest_message_use_case.dart';
 import 'package:sms_insight/features/messages/domain/sms_message.dart';
+import 'package:sms_insight/features/onboarding/data/user_profile_repository.dart';
 import 'package:sms_insight/features/parsing/domain/message_source.dart';
 import 'package:sms_insight/features/ingestion/domain/sms_gateway.dart';
 import 'package:sms_insight/features/parsing/domain/normalization_utils.dart';
@@ -76,10 +77,17 @@ void main() {
     await receive('127', 'Your verification code is 456789. Do not share your OTP.');
   }
 
+  /// Onboarding is gated on the stored profile, so a test that wants the
+  /// dashboard starts with one already saved, exactly as a returning user
+  /// would.
   Future<void> pumpApp(
     WidgetTester tester, {
     IngestionCapability capability = IngestionCapability.active,
+    bool onboarded = true,
   }) async {
+    if (onboarded) {
+      await UserProfileRepository(db).save(name: 'Abel Tezare', primaryPhone: '0911000000');
+    }
     await usePhoneSurface(tester);
     await tester.pumpWidget(
       ProviderScope(
@@ -101,48 +109,94 @@ void main() {
     });
   }
 
-  Future<void> skipOnboarding(WidgetTester tester) async {
-    await tester.tap(find.text('Skip'));
-    await pumpFrames(tester);
-  }
-
   Finder tab(String label) => find.descendant(
     of: find.byType(NavigationBar),
     matching: find.text(label),
   );
 
-  testWidgets('opens on onboarding and asks for no permission', (tester) async {
-    await pumpApp(tester);
+  group('first run', () {
+    testWidgets('opens on onboarding and asks for no permission', (tester) async {
+      await pumpApp(tester, onboarded: false);
 
-    expect(find.text('Long SMS, made clear'), findsOneWidget);
-    expect(find.text('Continue'), findsOneWidget);
+      expect(find.text('Long SMS, made clear'), findsOneWidget);
+      expect(find.text('Continue'), findsOneWidget);
+    });
+
+    testWidgets('walks through the explanations to the details step', (tester) async {
+      await pumpApp(tester, onboarded: false);
+
+      await tester.tap(find.text('Continue'));
+      await pumpFrames(tester);
+      expect(find.text('Supported providers'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await pumpFrames(tester);
+      expect(find.text('Stays on your phone'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await pumpFrames(tester);
+      expect(find.text('How messages get in'), findsOneWidget);
+
+      await tester.tap(find.text('Continue'));
+      await pumpFrames(tester);
+      expect(find.text('Who is this for?'), findsOneWidget);
+    });
+
+    testWidgets('cannot finish without a name', (tester) async {
+      await pumpApp(tester, onboarded: false);
+      await tester.tap(find.text('Skip'));
+      await pumpFrames(tester);
+
+      // The greeting depends on it, so the button stays disabled.
+      final button = tester.widget<FilledButton>(find.byType(FilledButton));
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('entering a name finishes onboarding and greets by it', (tester) async {
+      await pumpApp(tester, onboarded: false);
+
+      // Skip jumps past the explanations, not past the details.
+      await tester.tap(find.text('Skip'));
+      await pumpFrames(tester);
+
+      await tester.enterText(find.byType(TextField).first, 'Abel Tezare');
+      await pumpFrames(tester);
+      await tester.tap(find.text('Get started'));
+      await pumpFrames(tester);
+
+      expect(find.text('Money flow'), findsOneWidget);
+      expect(find.text('Selam, Abel'), findsOneWidget);
+    });
+
+    testWidgets('the stored phone number is kept', (tester) async {
+      await pumpApp(tester, onboarded: false);
+      await tester.tap(find.text('Skip'));
+      await pumpFrames(tester);
+
+      await tester.enterText(find.byType(TextField).first, 'Abel');
+      await tester.enterText(find.byType(TextField).last, '0911000000');
+      await pumpFrames(tester);
+      await tester.tap(find.text('Get started'));
+      await pumpFrames(tester);
+
+      final profile = await UserProfileRepository(db).read();
+      expect(profile!.name, 'Abel');
+      expect(profile.primaryPhone, '0911000000');
+    });
   });
 
-  testWidgets('steps through every onboarding screen into the dashboard', (tester) async {
+  testWidgets('a returning user never sees onboarding again', (tester) async {
     await pumpApp(tester);
 
-    await tester.tap(find.text('Continue'));
-    await pumpFrames(tester);
-    expect(find.text('Supported providers'), findsOneWidget);
-
-    await tester.tap(find.text('Continue'));
-    await pumpFrames(tester);
-    expect(find.text('Stays on your phone'), findsOneWidget);
-
-    await tester.tap(find.text('Continue'));
-    await pumpFrames(tester);
-    expect(find.text('How messages get in'), findsOneWidget);
-
-    await tester.tap(find.text('Get started'));
-    await pumpFrames(tester);
+    expect(find.text('Long SMS, made clear'), findsNothing);
     expect(find.text('Money flow'), findsOneWidget);
+    expect(find.text('Selam, Abel'), findsOneWidget);
   });
 
   group('with nothing stored', () {
     testWidgets('says so rather than showing an empty dashboard', (tester) async {
       await pumpApp(tester);
-      await skipOnboarding(tester);
-
+  
       expect(find.text('No transactions yet'), findsOneWidget);
       // Reception is on, so no prompt competes with the empty states.
       expect(
@@ -156,8 +210,7 @@ void main() {
 
     testWidgets('shows no unread badge', (tester) async {
       await pumpApp(tester);
-      await skipOnboarding(tester);
-
+  
       expect(find.byType(Badge), findsNothing);
     });
   });
@@ -165,8 +218,7 @@ void main() {
   group('when reception is off', () {
     testWidgets('the dashboard offers to turn it on', (tester) async {
       await pumpApp(tester, capability: IngestionCapability.permissionRequired);
-      await skipOnboarding(tester);
-
+  
       expect(
         find.text('Turn on message reading to build your history'),
         findsOneWidget,
@@ -175,8 +227,7 @@ void main() {
 
     testWidgets('settings says reception is off', (tester) async {
       await pumpApp(tester, capability: IngestionCapability.permissionRequired);
-      await skipOnboarding(tester);
-
+  
       await tester.tap(tab('Settings'));
       await pumpFrames(tester);
 
@@ -189,8 +240,7 @@ void main() {
     testWidgets('the dashboard shows stored transactions and balances', (tester) async {
       await seed();
       await pumpApp(tester);
-      await skipOnboarding(tester);
-
+  
       expect(find.text('Abebe Kebede'), findsWidgets);
       expect(find.textContaining('+4,500.00'), findsWidgets);
       // The reported figure is labelled as what it is.
@@ -200,16 +250,14 @@ void main() {
     testWidgets('unread alerts are counted on the Alerts destination', (tester) async {
       await seed();
       await pumpApp(tester);
-      await skipOnboarding(tester);
-
+  
       expect(find.byType(Badge), findsOneWidget);
     });
 
     testWidgets('moves between the five destinations', (tester) async {
       await seed();
       await pumpApp(tester);
-      await skipOnboarding(tester);
-
+  
       await tester.tap(tab('Money'));
       await pumpFrames(tester);
       expect(find.text('Search name or reference'), findsOneWidget);
@@ -230,8 +278,7 @@ void main() {
     testWidgets('opens a transaction and comes back', (tester) async {
       await seed();
       await pumpApp(tester);
-      await skipOnboarding(tester);
-
+  
       await tester.tap(find.text('Abebe Kebede').first);
       await pumpFrames(tester);
 
@@ -247,8 +294,7 @@ void main() {
     testWidgets('marking all alerts read clears the badge', (tester) async {
       await seed();
       await pumpApp(tester);
-      await skipOnboarding(tester);
-
+  
       await tester.tap(tab('Alerts'));
       await pumpFrames(tester);
       await tester.tap(find.text('Mark all read'));

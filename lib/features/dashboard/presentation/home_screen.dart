@@ -73,6 +73,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final resourcesAsync = ref.watch(resourcesProvider);
     final balance = ref.watch(latestReportedBalanceProvider).value;
     final capability = ref.watch(ingestionCapabilityProvider).value;
+    final profile = ref.watch(userProfileProvider).value;
 
     // One spinner until the first read lands, so an empty dashboard is never
     // mistaken for one that is still loading.
@@ -93,7 +94,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       children: [
         ScreenHeader(
           subtitle: formatHeaderDate(DateTime.now()),
-          title: 'Selam',
+          // Greets by first name where one was given; the profile is always
+          // present by the time this screen is reachable.
+          title: profile == null ? 'Selam' : 'Selam, ${profile.greetingName}',
           trailing: IconButton(
             onPressed: widget.onImport,
             icon: const Icon(AppIcons.add),
