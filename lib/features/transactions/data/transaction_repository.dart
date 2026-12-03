@@ -47,13 +47,15 @@ class TransactionRepository {
       );
     }
 
-    // Transactions the provider never timestamped still have to appear, so
-    // order by the stated time where there is one and fall back to when the
-    // message arrived.
-    query.orderBy([
-      drift.OrderingTerm.desc(_db.transactions.transactionAt),
-      drift.OrderingTerm.desc(_db.messages.receivedAt),
-    ]);
+    // Ordered by the same value the row displays: the stated time where
+    // there is one, otherwise when the message arrived.
+    //
+    // Sorting on the stated time alone looked right and was not. SQLite
+    // treats NULL as smaller than anything, so descending order sent every
+    // transaction whose template states no date to the bottom of the list —
+    // which is most CBE and Abyssinia messages. A transfer from an hour ago
+    // sat below one from last month while displaying today's date.
+    query.orderBy([drift.OrderingTerm.desc(_occurredAtExpression)]);
 
     return query.watch().map((rows) {
       final views = <TransactionView>[];
@@ -73,6 +75,12 @@ class TransactionRepository {
       return TransactionPage(transactions: views, unclassifiedCount: unclassified);
     });
   }
+
+  /// Falls back to arrival time, matching what the row shows.
+  drift.Expression<int> get _occurredAtExpression => drift.coalesce([
+    _db.transactions.transactionAt,
+    _db.messages.receivedAt,
+  ]);
 
   /// The most recent balance any message reported, and who reported it.
   ///
