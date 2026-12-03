@@ -2,7 +2,9 @@ package com.smsinsight.sms_insight
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.smsinsight.sms_insight.sms.SmsStagingStore
@@ -43,6 +45,15 @@ class MainActivity : FlutterActivity() {
                     }
                 }
 
+                "dialUssd" -> {
+                    val code = call.argument<String>("code")
+                    if (code.isNullOrBlank()) {
+                        result.error("invalid_code", "No code was given.", null)
+                    } else {
+                        result.success(dialUssd(code))
+                    }
+                }
+
                 "markMessagesImported" -> {
                     val ids = call.argument<List<String>>("stagingIds").orEmpty()
                     withStore { it.markImported(ids) }
@@ -51,6 +62,37 @@ class MainActivity : FlutterActivity() {
 
                 else -> result.notImplemented()
             }
+        }
+    }
+
+    /**
+     * Dials a service code such as *804#.
+     *
+     * The reply is not read here. Ethio Telecom answers by SMS, which
+     * arrives through the receiver from an address the app can verify, so
+     * reading the USSD dialog's own text would be a second and weaker path
+     * to the same figures.
+     */
+    private fun dialUssd(code: String): String {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.CALL_PHONE) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.CALL_PHONE),
+                CALL_REQUEST_CODE
+            )
+            return "permissionRequired"
+        }
+
+        return try {
+            // The hash has to be encoded, or the dialer treats the code as
+            // ending at the "#" and nothing is sent.
+            val uri = Uri.parse("tel:" + Uri.encode(code))
+            startActivity(Intent(Intent.ACTION_CALL, uri))
+            "dialled"
+        } catch (error: Exception) {
+            "failed"
         }
     }
 
@@ -131,6 +173,7 @@ class MainActivity : FlutterActivity() {
     private companion object {
         const val CHANNEL = "com.smsinsight.sms_insight/sms.v1"
         const val PERMISSION_REQUEST_CODE = 4821
+        const val CALL_REQUEST_CODE = 4822
         const val PREFERENCES = "sms_insight_ingestion"
         const val KEY_ASKED = "asked_for_receive_sms"
 

@@ -5,6 +5,9 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS"/>
     <!-- Android 13 and later require this before anything can be posted. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Dials *804# so Ethio Telecom sends a fresh balance. The reply is an
+         ordinary SMS; nothing here reads the call itself. -->
+    <uses-permission android:name="android.permission.CALL_PHONE"/>
 
     <application
         android:label="sms_insight"

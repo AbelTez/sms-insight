@@ -7,6 +7,7 @@ import '../../features/ingestion/data/method_channel_sms_gateway.dart';
 import '../../features/ingestion/domain/drain_staged_messages_use_case.dart';
 import '../../features/ingestion/domain/ingest_message_use_case.dart';
 import '../../features/ingestion/domain/sms_gateway.dart';
+import '../../features/ingestion/domain/ussd_dialer.dart';
 import '../../features/insights/data/insights_repository.dart';
 import '../../features/insights/domain/monthly_insights.dart';
 import '../../features/messages/data/message_repository.dart';
@@ -123,6 +124,13 @@ final ingestMessageProvider = Provider<IngestMessageUseCase>(
 
 /// The platform receiver. Overridden in tests with a fake.
 final smsGatewayProvider = Provider<SmsGateway>((ref) => MethodChannelSmsGateway());
+
+/// Dials service codes such as *804#, whose reply arrives as an ordinary
+/// message through the receiver above.
+final ussdDialerProvider = Provider<UssdDialer>((ref) => MethodChannelSmsGateway());
+
+/// The code that makes Ethio Telecom send a package balance.
+const String packageBalanceCode = '*804#';
 
 /// Moves staged messages into the database.
 final drainStagedMessagesProvider = Provider<DrainStagedMessagesUseCase>(

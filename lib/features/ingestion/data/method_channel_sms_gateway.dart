@@ -1,13 +1,14 @@
 import 'package:flutter/services.dart';
 
 import '../domain/sms_gateway.dart';
+import '../domain/ussd_dialer.dart';
 
 /// Talks to the Android receiver over a method channel.
 ///
 /// The contract is deliberately small and versioned by name: the platform side
 /// stages messages and hands them over, and nothing more. Parsing, validation
 /// and storage all stay in Dart, where they are testable.
-class MethodChannelSmsGateway implements SmsGateway {
+class MethodChannelSmsGateway implements SmsGateway, UssdDialer {
   MethodChannelSmsGateway([MethodChannel? channel])
     : _channel = channel ?? const MethodChannel(channelName);
 
@@ -50,6 +51,22 @@ class MethodChannelSmsGateway implements SmsGateway {
       });
     } on MissingPluginException {
       // Nothing to acknowledge on a platform with no receiver.
+    }
+  }
+
+  @override
+  Future<UssdDialResult> dial(String code) async {
+    try {
+      final result = await _channel.invokeMethod<String>('dialUssd', {'code': code});
+      return switch (result) {
+        'dialled' => UssdDialResult.dialled,
+        'permissionRequired' => UssdDialResult.permissionRequired,
+        _ => UssdDialResult.failed,
+      };
+    } on MissingPluginException {
+      return UssdDialResult.unsupported;
+    } on PlatformException {
+      return UssdDialResult.failed;
     }
   }
 

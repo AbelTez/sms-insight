@@ -271,7 +271,7 @@ void main() {
 
       await tester.tap(tab('Packages'));
       await pumpFrames(tester);
-      expect(find.text('Ethio Telecom'), findsWidgets);
+      expect(find.textContaining('Ethio Telecom'), findsWidgets);
 
       await tester.tap(tab('Alerts'));
       await pumpFrames(tester);

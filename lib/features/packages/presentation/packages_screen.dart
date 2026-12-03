@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/state/app_providers.dart';
+import '../../ingestion/domain/ussd_dialer.dart';
 import '../../../shared/widgets/async_view.dart';
 
 import '../../../core/formatting/formatters.dart';
@@ -33,7 +34,10 @@ class PackagesView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
       children: [
-        const ScreenHeader(title: 'Packages', subtitle: 'Ethio Telecom'),
+        const ScreenHeader(
+          title: 'Packages',
+          subtitle: 'Ethio Telecom · pull down to refresh',
+        ),
         if (resources.isEmpty)
           const EmptyState(
             icon: AppIcons.packages,
@@ -140,16 +144,42 @@ class _ResourceCard extends StatelessWidget {
 
 
 /// Packages, read from the database.
+///
+/// Pulling down asks Ethio Telecom for a fresh balance by dialling *804#.
+/// The reply is an SMS, so it arrives through the ordinary receiver and is
+/// parsed and stored like any other message: the refresh does not produce
+/// the figures, it just prompts the provider to send them.
 class PackagesScreen extends ConsumerWidget {
   const PackagesScreen({super.key, required this.onOpen});
 
   final ValueChanged<ResourceView> onOpen;
 
+  Future<void> _refresh(BuildContext context, WidgetRef ref) async {
+    final result = await ref.read(ussdDialerProvider).dial(packageBalanceCode);
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          result == UssdDialResult.dialled
+              // Said plainly, because the balances do not change the moment
+              // the dial completes; they change when the reply arrives.
+              ? 'Asked Ethio Telecom for an update. Balances refresh when the '
+                    'reply arrives.'
+              : result.label,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return AsyncView(
-      value: ref.watch(resourcesProvider),
-      builder: (page) => PackagesView(resources: page.resources, onOpen: onOpen),
+    return RefreshIndicator(
+      onRefresh: () => _refresh(context, ref),
+      child: AsyncView(
+        value: ref.watch(resourcesProvider),
+        builder: (page) => PackagesView(resources: page.resources, onOpen: onOpen),
+      ),
     );
   }
 }
