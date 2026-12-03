@@ -44,8 +44,23 @@ part 'app_database.g.dart';
   ],
 )
 class AppDatabase extends _$AppDatabase {
-  /// Opens the on-device database.
-  AppDatabase() : super(driftDatabase(name: 'sms_insight'));
+  /// Opens the on-device database, on a background isolate so that neither a
+  /// query nor a write can stall a frame.
+  ///
+  /// Write-ahead logging is worth asking for: SQLite's default journal takes
+  /// an exclusive lock for the length of every write, and the app writes
+  /// whenever a message arrives, including several at once after the staging
+  /// queue is drained. Under the default journal those writes block the reads
+  /// behind them, which is exactly when the screens are rebuilding.
+  AppDatabase()
+    : super(
+        driftDatabase(
+          name: 'sms_insight',
+          native: DriftNativeOptions(
+            setup: (db) => db.execute('PRAGMA journal_mode = WAL;'),
+          ),
+        ),
+      );
 
   /// For tests, which pass an in-memory executor.
   AppDatabase.withExecutor(super.executor);

@@ -6,7 +6,7 @@ import '../../../core/state/app_providers.dart';
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
-import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/card_list_sliver.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/filter_chip_row.dart';
 import '../../../shared/widgets/screen_header.dart';
@@ -58,71 +58,81 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
     final query = _query.copyWith(search: _search.text);
     final page = ref.watch(transactionsProvider(query));
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: Gap.xl),
-      children: [
-        ScreenHeader(
-          title: 'Transactions',
-          subtitle: _providerSubtitle(page.value?.transactions),
-          trailing: IconButton(
-            onPressed: _openFilters,
-            tooltip: 'Filters',
-            icon: Badge(
-              isLabelVisible: query.activeCount > 0,
-              label: Text('${query.activeCount}'),
-              child: const Icon(AppIcons.filter),
+    // A sliver list rather than a column of rows: a long history would
+    // otherwise build and lay out every row before the first frame.
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: ScreenHeader(
+            title: 'Transactions',
+            subtitle: _providerSubtitle(page.value?.transactions),
+            trailing: IconButton(
+              onPressed: _openFilters,
+              tooltip: 'Filters',
+              icon: Badge(
+                isLabelVisible: query.activeCount > 0,
+                label: Text('${query.activeCount}'),
+                child: const Icon(AppIcons.filter),
+              ),
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
-          child: _SearchField(
-            controller: _search,
-            onChanged: (_) => setState(() {}),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
+            child: _SearchField(
+              controller: _search,
+              onChanged: (_) => setState(() {}),
+            ),
           ),
         ),
-        const SizedBox(height: Gap.md),
-        FilterChipRow<TxKind?>(
-          options: const [null, ...TxKind.values],
-          selected: query.kind,
-          onSelected: (value) => setState(
-            () => _query = value == null
-                ? _query.copyWith(clearKind: true)
-                : _query.copyWith(kind: value),
+        const SliverToBoxAdapter(child: SizedBox(height: Gap.md)),
+        SliverToBoxAdapter(
+          child: FilterChipRow<TxKind?>(
+            options: const [null, ...TxKind.values],
+            selected: query.kind,
+            onSelected: (value) => setState(
+              () => _query = value == null
+                  ? _query.copyWith(clearKind: true)
+                  : _query.copyWith(kind: value),
+            ),
+            labelOf: (value) => value?.label ?? 'All',
           ),
-          labelOf: (value) => value?.label ?? 'All',
         ),
         if (query.activeCount > 0)
-          Padding(
-            padding: const EdgeInsets.only(
-              left: Gap.screen,
-              right: Gap.screen,
-              top: Gap.md,
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    _describeFilters(query),
-                    style: AppText.xs.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(
+                left: Gap.screen,
+                right: Gap.screen,
+                top: Gap.md,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _describeFilters(query),
+                      style: AppText.xs.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
-                ),
-                TextButton(
-                  onPressed: () => setState(() => _query = const TransactionQuery()),
-                  child: Text(
-                    'Clear',
-                    style: AppText.xs.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: theme.colorScheme.primary,
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => _query = const TransactionQuery()),
+                    child: Text(
+                      'Clear',
+                      style: AppText.xs.copyWith(
+                        fontWeight: FontWeight.w700,
+                        color: theme.colorScheme.primary,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-        AsyncView(
+        SliverAsyncView(
           value: page,
           builder: (data) => _Results(
             page: data,
@@ -131,6 +141,7 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             theme: theme,
           ),
         ),
+        const SliverToBoxAdapter(child: SizedBox(height: Gap.xl)),
       ],
     );
   }
@@ -192,59 +203,66 @@ class _Results extends StatelessWidget {
     final list = page.transactions;
 
     if (list.isEmpty) {
-      return EmptyState(
-        icon: AppIcons.money,
-        title: hasQuery ? 'No matching transactions' : 'No transactions yet',
-        message: hasQuery
-            ? 'Try a different type or search term.'
-            : 'Transactions appear here once the app receives messages from a '
-                  'verified provider address.',
+      return SliverToBoxAdapter(
+        child: EmptyState(
+          icon: AppIcons.money,
+          title: hasQuery ? 'No matching transactions' : 'No transactions yet',
+          message: hasQuery
+              ? 'Try a different type or search term.'
+              : 'Transactions appear here once the app receives messages from '
+                    'a verified provider address.',
+        ),
       );
     }
 
-    return Column(
-      children: [
+    // Grouped so the banner and the month label scroll with the list while
+    // staying separate slivers.
+    return SliverMainAxisGroup(
+      slivers: [
         // Rows the UI cannot classify are reported rather than hidden, so the
         // list can never quietly disagree with what is stored.
         if (page.unclassifiedCount > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: Gap.lg),
-            child: SoftBanner(
-              icon: AppIcons.warning,
-              iconColor: theme.tokens.warning,
-              background: theme.tokens.warningSoft,
-              title: '${page.unclassifiedCount} transaction'
-                  '${page.unclassifiedCount == 1 ? '' : 's'} could not be classified',
-              subtitle: 'They are stored, but not shown in this list.',
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.only(top: Gap.lg),
+              child: SoftBanner(
+                icon: AppIcons.warning,
+                iconColor: theme.tokens.warning,
+                background: theme.tokens.warningSoft,
+                title: '${page.unclassifiedCount} transaction'
+                    '${page.unclassifiedCount == 1 ? '' : 's'} could not be '
+                    'classified',
+                subtitle: 'They are stored, but not shown in this list.',
+              ),
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.only(
-            left: Gap.screen,
-            right: Gap.screen,
-            top: Gap.screen,
-            bottom: Gap.sm,
-          ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              formatMonthLabel(list.first.occurredAt).toUpperCase(),
-              style: AppText.xs.copyWith(
-                fontWeight: FontWeight.w700,
-                letterSpacing: 0.6,
-                color: theme.colorScheme.onSurfaceVariant,
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(
+              left: Gap.screen,
+              right: Gap.screen,
+              top: Gap.screen,
+              bottom: Gap.sm,
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                formatMonthLabel(list.first.occurredAt).toUpperCase(),
+                style: AppText.xs.copyWith(
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.6,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
             ),
           ),
         ),
-        AppCard.flush(
-          margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
-          child: DividedColumn(
-            children: [
-              for (final tx in list)
-                TransactionRow(transaction: tx, onTap: () => onOpen(tx)),
-            ],
-          ),
+        CardListSliver(
+          itemCount: list.length,
+          itemBuilder: (context, index) {
+            final tx = list[index];
+            return TransactionRow(transaction: tx, onTap: () => onOpen(tx));
+          },
         ),
       ],
     );

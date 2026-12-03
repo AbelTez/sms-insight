@@ -8,7 +8,7 @@ import '../../../shared/widgets/async_view.dart';
 import '../../../core/formatting/formatters.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
-import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/card_list_sliver.dart';
 import '../../../shared/widgets/filter_chip_row.dart';
 import '../../../shared/widgets/screen_header.dart';
 import '../../../shared/widgets/status_pill.dart';
@@ -48,48 +48,54 @@ class _MessagesScreenState extends ConsumerState<MessagesScreen> {
   Widget build(BuildContext context) {
     final messages = ref.watch(messagesProvider(_filter.recognizedOnly));
 
-    return ListView(
-      padding: const EdgeInsets.only(bottom: Gap.xl),
-      children: [
-        ScreenHeader(
-          title: 'Messages',
-          subtitle: 'Original SMS archive',
-          onBack: widget.onBack,
+    // A sliver list rather than a column of tiles: the archive keeps every
+    // message ever received, so the rows are built as they are scrolled to.
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: ScreenHeader(
+            title: 'Messages',
+            subtitle: 'Original SMS archive',
+            onBack: widget.onBack,
+          ),
         ),
-        FilterChipRow<_MessageFilter>(
-          options: _MessageFilter.values,
-          selected: _filter,
-          onSelected: (value) => setState(() => _filter = value),
-          labelOf: (value) => value.label,
+        SliverToBoxAdapter(
+          child: FilterChipRow<_MessageFilter>(
+            options: _MessageFilter.values,
+            selected: _filter,
+            onSelected: (value) => setState(() => _filter = value),
+            labelOf: (value) => value.label,
+          ),
         ),
-        const SizedBox(height: Gap.md),
-        AsyncView(
+        const SliverToBoxAdapter(child: SizedBox(height: Gap.md)),
+        SliverAsyncView(
           value: messages,
           builder: (visible) => visible.isEmpty
-              ? EmptyState(
-                  icon: AppIcons.archive,
-                  title: 'No messages stored',
-                  message: _filter == _MessageFilter.all
-                      ? 'Every message the app receives is kept here, including '
-                            'ones no parser understood.'
-                      : 'Nothing matches this filter.',
-                )
-              : AppCard.flush(
-                  margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
-                  child: DividedColumn(
-                    children: [
-                      for (final message in visible)
-                        _MessageTile(
-                          message: message,
-                          isExpanded: _expandedId == message.id,
-                          onTap: () => setState(() {
-                            _expandedId = _expandedId == message.id ? null : message.id;
-                          }),
-                        ),
-                    ],
+              ? SliverToBoxAdapter(
+                  child: EmptyState(
+                    icon: AppIcons.archive,
+                    title: 'No messages stored',
+                    message: _filter == _MessageFilter.all
+                        ? 'Every message the app receives is kept here, '
+                              'including ones no parser understood.'
+                        : 'Nothing matches this filter.',
                   ),
+                )
+              : CardListSliver(
+                  itemCount: visible.length,
+                  itemBuilder: (context, index) {
+                    final message = visible[index];
+                    return _MessageTile(
+                      message: message,
+                      isExpanded: _expandedId == message.id,
+                      onTap: () => setState(() {
+                        _expandedId = _expandedId == message.id ? null : message.id;
+                      }),
+                    );
+                  },
                 ),
         ),
+        const SliverToBoxAdapter(child: SizedBox(height: Gap.xl)),
       ],
     );
   }
