@@ -148,6 +148,71 @@ void main() {
     });
   });
 
+  group('account balances', () {
+    const dashenCredit =
+        "Dear Customer, your account '5138**011' is credited with ETB 1.00 "
+        'from Sample Person on 28/11/2026 at 05:11:27 PM. Your current '
+        'balance is ETB 102.59. Dashen Bank - Always one step ahead!';
+
+    const enatCredit =
+        'Dear Customer, Your account 0021**27113001 has been credited with '
+        '7,500.00 ETB. Your current balance is 15,090.66 ETB. '
+        '2026-11-10  10:47:09 Man Ende Enat!';
+
+    test('reports one balance per account, not one per bank', () async {
+      await receive('Dashen', dashenCredit);
+      await receive('Enat', enatCredit);
+      await receive('127', received4500);
+
+      final balances = await transactions.watchAccountBalances().first;
+
+      expect(balances, hasLength(3));
+      expect(
+        balances.map((b) => b.label),
+        containsAll([
+          'Dashen Bank · 5138**011',
+          'Enat Bank · 0021**27113001',
+          'Telebirr',
+        ]),
+      );
+    });
+
+    test('two accounts at one bank stay apart', () async {
+      await receive('Dashen', dashenCredit);
+      await receive(
+        'Dashen',
+        dashenCredit.replaceAll('5138**011', '5138**022').replaceAll('102.59', '900.00'),
+      );
+
+      final balances = await transactions.watchAccountBalances().first;
+
+      // A single figure per bank would flip between the two depending on
+      // which message arrived last.
+      expect(balances, hasLength(2));
+      expect(
+        balances.map((b) => b.amount).toSet(),
+        {102.59, 900.00},
+      );
+    });
+
+    test('keeps the newest figure for an account', () async {
+      await receive('Dashen', dashenCredit);
+      await receive(
+        'Dashen',
+        dashenCredit.replaceAll('102.59', '250.00'),
+        at: DateTime.utc(2026, 11, 29, 12),
+      );
+
+      final balances = await transactions.watchAccountBalances().first;
+      expect(balances.single.amount, 250.00);
+    });
+
+    test('an account that never reported a balance is not listed', () async {
+      await receive('8994', 'Win big with the lucky draw! Dial *8994#');
+      expect(await transactions.watchAccountBalances().first, isEmpty);
+    });
+  });
+
   group('resources', () {
     test('one entry per bundle, soonest expiry first', () async {
       await receive('EthioTelecom', ethioBalance('3.4'));

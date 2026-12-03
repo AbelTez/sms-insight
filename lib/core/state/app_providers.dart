@@ -152,6 +152,11 @@ final transactionsProvider =
           .watchTransactions(kind: query.kind, search: query.search);
     });
 
+/// Every account's latest reported balance.
+final accountBalancesProvider = StreamProvider<List<AccountBalance>>(
+  (ref) => ref.watch(transactionRepositoryProvider).watchAccountBalances(),
+);
+
 /// The newest balance any message reported. Null until one does.
 final latestReportedBalanceProvider = StreamProvider<ReportedBalance?>(
   (ref) => ref.watch(transactionRepositoryProvider).watchLatestReportedBalance(),

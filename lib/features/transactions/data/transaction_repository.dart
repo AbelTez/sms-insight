@@ -55,7 +55,13 @@ class TransactionRepository {
     // transaction whose template states no date to the bottom of the list —
     // which is most CBE and Abyssinia messages. A transfer from an hour ago
     // sat below one from last month while displaying today's date.
-    query.orderBy([drift.OrderingTerm.desc(_occurredAtExpression)]);
+    query.orderBy([
+      drift.OrderingTerm.desc(_occurredAtExpression),
+      // Tiebreak on arrival: providers batch messages with identical stated
+      // times, and without this their order is whatever SQLite happens to
+      // return.
+      drift.OrderingTerm.desc(_db.messages.receivedAt),
+    ]);
 
     return query.watch().map((rows) {
       final views = <TransactionView>[];
@@ -108,6 +114,52 @@ class TransactionRepository {
     });
   }
 
+  /// The latest balance for every account the user holds.
+  ///
+  /// Grouped by account rather than by provider, because people hold several
+  /// accounts at one bank and a single figure per bank would flip between
+  /// them depending on which message arrived last. A wallet that never names
+  /// an account is its own group.
+  Stream<List<AccountBalance>> watchAccountBalances() {
+    final query = _db.select(_db.transactions).join([
+      drift.innerJoin(
+        _db.messages,
+        _db.messages.id.equalsExp(_db.transactions.messageId),
+      ),
+    ])
+      ..where(_db.transactions.reportedBalanceMinor.isNotNull())
+      ..orderBy([
+        drift.OrderingTerm.desc(_occurredAtExpression),
+        // Two messages can state the same transaction time; the one that
+        // arrived later carries the newer balance.
+        drift.OrderingTerm.desc(_db.messages.receivedAt),
+      ]);
+
+    return query.watch().map((rows) {
+      // Rows arrive newest first, so the first sighting of an account is its
+      // current balance and later ones are history.
+      final latest = <String, AccountBalance>{};
+
+      for (final row in rows) {
+        final transaction = row.readTable(_db.transactions);
+        final message = row.readTable(_db.messages);
+        final key = '${transaction.provider.name}|${transaction.accountRef ?? ''}';
+        if (latest.containsKey(key)) continue;
+
+        latest[key] = AccountBalance(
+          provider: _providerLabel(transaction.provider),
+          accountRef: transaction.accountRef,
+          amount: transaction.reportedBalanceMinor! / 100,
+          reportedAt: transaction.transactionAt ?? message.receivedAt,
+        );
+      }
+
+      final balances = latest.values.toList()
+        ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt));
+      return balances;
+    });
+  }
+
   static List<TransactionDirection> _directionsFor(TxKind kind) {
     return switch (kind) {
       TxKind.received => [TransactionDirection.incoming],
@@ -152,6 +204,28 @@ class TransactionRepository {
           : transaction.reportedBalanceMinor! / 100,
     );
   }
+}
+
+/// The latest balance stated for one account.
+class AccountBalance {
+  const AccountBalance({
+    required this.provider,
+    required this.amount,
+    required this.reportedAt,
+    this.accountRef,
+  });
+
+  final String provider;
+
+  /// As the bank masked it ("5138**011"), or null for a wallet that holds
+  /// one balance and never names an account.
+  final String? accountRef;
+
+  final double amount;
+  final DateTime reportedAt;
+
+  /// Distinguishes two accounts at the same bank.
+  String get label => accountRef == null ? provider : '$provider · $accountRef';
 }
 
 /// The latest balance a provider stated in a message.

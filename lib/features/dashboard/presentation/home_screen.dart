@@ -71,7 +71,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final transactionsAsync = ref.watch(transactionsProvider(const TransactionQuery()));
     final resourcesAsync = ref.watch(resourcesProvider);
-    final balance = ref.watch(latestReportedBalanceProvider).value;
+    final balances = ref.watch(accountBalancesProvider).value ?? const [];
     final capability = ref.watch(ingestionCapabilityProvider).value;
     final profile = ref.watch(userProfileProvider).value;
 
@@ -133,11 +133,32 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: _MoneyFlowCard(
             summary: summary,
-            balance: balance,
+            accountCount: balances.length,
             period: _period,
             onPeriodChanged: (value) => setState(() => _period = value),
           ),
         ),
+        if (balances.isNotEmpty) ...[
+          const SectionTitle(title: 'Balances'),
+          AppCard.flush(
+            margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
+            child: DividedColumn(
+              children: [for (final balance in balances) _BalanceRow(balance: balance)],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(
+              left: Gap.screen,
+              right: Gap.screen,
+              top: Gap.sm,
+            ),
+            child: Text(
+              'Each figure is what that provider last reported by SMS, not a '
+              'live balance.',
+              style: AppText.xs.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ),
+        ],
         SectionTitle(
           title: 'Packages',
           actionLabel: 'All packages',
@@ -236,13 +257,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 class _MoneyFlowCard extends StatelessWidget {
   const _MoneyFlowCard({
     required this.summary,
-    required this.balance,
+    required this.accountCount,
     required this.period,
     required this.onPeriodChanged,
   });
 
   final MoneyFlowSummary summary;
-  final ReportedBalance? balance;
+  final int accountCount;
   final FlowPeriod period;
   final ValueChanged<FlowPeriod> onPeriodChanged;
 
@@ -305,33 +326,16 @@ class _MoneyFlowCard extends StatelessWidget {
           const SizedBox(height: Gap.lg),
           Divider(height: 1, thickness: 1, color: onInk.withValues(alpha: 0.15)),
           const SizedBox(height: Gap.md),
-          if (balance != null) ...[
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Last reported balance · ${balance!.provider}',
-                    style: AppText.xs.copyWith(color: onInk.withValues(alpha: 0.7)),
-                  ),
-                ),
-                Text(
-                  'ETB ${formatEtb(balance!.amount)}',
-                  style: AppText.number(13, weight: FontWeight.w600, color: onInk),
-                ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            // Stated plainly, because a stale SMS figure must never read as a
-            // live account balance.
-            Text(
-              'From latest SMS, not a live balance',
-              style: AppText.micro.copyWith(color: onInk.withValues(alpha: 0.5)),
-            ),
-          ] else
-            Text(
-              'No balance reported yet',
-              style: AppText.xs.copyWith(color: onInk.withValues(alpha: 0.7)),
-            ),
+          // One combined balance would be a figure the user does not have,
+          // so the card counts accounts and the balances themselves are
+          // listed separately, each attributed.
+          Text(
+            accountCount == 0
+                ? 'No balance reported yet'
+                : '$accountCount account${accountCount == 1 ? '' : 's'} reporting '
+                      'below',
+            style: AppText.xs.copyWith(color: onInk.withValues(alpha: 0.7)),
+          ),
         ],
       ),
     );
@@ -511,6 +515,55 @@ class _ResourceMiniCard extends StatelessWidget {
             ProgressBar(fraction: resource.fraction),
           ],
         ),
+      ),
+    );
+  }
+}
+
+
+/// One account and what it last reported.
+class _BalanceRow extends StatelessWidget {
+  const _BalanceRow({required this.balance});
+
+  final AccountBalance balance;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: 12),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  balance.provider,
+                  style: AppText.sm.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+                Text(
+                  balance.accountRef == null
+                      ? 'Reported ${formatSmsDate(balance.reportedAt)}'
+                      : '${balance.accountRef} · '
+                            '${formatSmsDate(balance.reportedAt)}',
+                  style: AppText.xs.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Text(
+            'ETB ${formatEtb(balance.amount)}',
+            style: AppText.number(15, color: theme.colorScheme.onSurface),
+          ),
+        ],
       ),
     );
   }
