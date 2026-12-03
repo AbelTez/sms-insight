@@ -6,6 +6,19 @@ import '../../parsing/domain/parser_result.dart';
 import '../domain/transaction_model.dart';
 import '../presentation/models/transaction_view.dart';
 
+/// Money in and out over a window.
+class MoneyFlow {
+  const MoneyFlow({
+    required this.received,
+    required this.sent,
+    required this.transactionCount,
+  });
+
+  final double received;
+  final double sent;
+  final int transactionCount;
+}
+
 /// A page of transactions, plus anything that could not be presented.
 ///
 /// The count is carried rather than dropped: a row the UI cannot classify is
@@ -21,6 +34,9 @@ class TransactionPage {
 /// Reads transactions for the UI.
 class TransactionRepository {
   TransactionRepository(this._db);
+
+  /// How many rows the list will render at once.
+  static const int maxListRows = 300;
 
   final AppDatabase _db;
 
@@ -88,13 +104,18 @@ class TransactionRepository {
       );
     }
 
-    select.orderBy([
-      drift.OrderingTerm.desc(_occurredAtExpression),
-      // Tiebreak on arrival: providers batch messages with identical stated
-      // times, and without this their order is whatever SQLite happens to
-      // return.
-      drift.OrderingTerm.desc(_db.messages.receivedAt),
-    ]);
+    select
+      ..orderBy([
+        drift.OrderingTerm.desc(_occurredAtExpression),
+        // Tiebreak on arrival: providers batch messages with identical
+        // stated times, and without this their order is whatever SQLite
+        // happens to return.
+        drift.OrderingTerm.desc(_db.messages.receivedAt),
+      ])
+      // Bounded so the screen's cost does not grow with a year of history.
+      // Filters and search run in the database, so narrowing still reaches
+      // everything; only the rendered page is capped.
+      ..limit(maxListRows);
 
     return select.watch().map((rows) {
       final views = <TransactionView>[];
@@ -147,6 +168,80 @@ class TransactionRepository {
     });
   }
 
+  /// The most recent transactions, for the dashboard.
+  ///
+  /// A separate query because the dashboard shows four rows: reusing the
+  /// full list meant loading every transaction ever recorded, mapping all of
+  /// them, and discarding all but four, on every write to the table.
+  Stream<List<TransactionView>> watchRecent({int limit = 5}) {
+    final select = _db.select(_db.transactions).join([
+      drift.innerJoin(
+        _db.messages,
+        _db.messages.id.equalsExp(_db.transactions.messageId),
+      ),
+    ])
+      ..orderBy([
+        drift.OrderingTerm.desc(_occurredAtExpression),
+        drift.OrderingTerm.desc(_db.messages.receivedAt),
+      ])
+      ..limit(limit);
+
+    return select.watch().map(
+      (rows) => rows
+          .map(
+            (row) => _toView(
+              row.readTable(_db.transactions),
+              row.readTable(_db.messages),
+            ),
+          )
+          .nonNulls
+          .toList(),
+    );
+  }
+
+  /// Money in and out over a window, totalled by the database.
+  ///
+  /// Summing in Dart meant reading every transaction into memory to add up
+  /// two numbers, and doing it again on every rebuild.
+  Stream<MoneyFlow> watchMoneyFlow(DateTime since) {
+    final cutoff = since.toUtc().millisecondsSinceEpoch;
+
+    return _db
+        .customSelect(
+          'SELECT t.transaction_type AS direction, '
+          'SUM(t.amount_minor) AS total, COUNT(*) AS count '
+          'FROM transactions t '
+          'INNER JOIN messages m ON m.id = t.message_id '
+          'WHERE COALESCE(t.transaction_at, m.received_at) >= ?1 '
+          'GROUP BY t.transaction_type',
+          variables: [drift.Variable<int>(cutoff)],
+          readsFrom: {_db.transactions, _db.messages},
+        )
+        .watch()
+        .map((rows) {
+          var received = 0;
+          var sent = 0;
+          var count = 0;
+
+          for (final row in rows) {
+            final direction = row.read<String>('direction');
+            final total = row.read<int?>('total') ?? 0;
+            count += row.read<int?>('count') ?? 0;
+            if (direction == TransactionDirection.incoming.name) {
+              received += total;
+            } else {
+              sent += total;
+            }
+          }
+
+          return MoneyFlow(
+            received: received / 100,
+            sent: sent / 100,
+            transactionCount: count,
+          );
+        });
+  }
+
   /// The latest balance for every account the user holds.
   ///
   /// Grouped by account rather than by provider, because people hold several
@@ -154,43 +249,47 @@ class TransactionRepository {
   /// them depending on which message arrived last. A wallet that never names
   /// an account is its own group.
   Stream<List<AccountBalance>> watchAccountBalances() {
-    final query = _db.select(_db.transactions).join([
-      drift.innerJoin(
-        _db.messages,
-        _db.messages.id.equalsExp(_db.transactions.messageId),
-      ),
-    ])
-      ..where(_db.transactions.reportedBalanceMinor.isNotNull())
-      ..orderBy([
-        drift.OrderingTerm.desc(_occurredAtExpression),
-        // Two messages can state the same transaction time; the one that
-        // arrived later carries the newer balance.
-        drift.OrderingTerm.desc(_db.messages.receivedAt),
-      ]);
-
-    return query.watch().map((rows) {
-      // Rows arrive newest first, so the first sighting of an account is its
-      // current balance and later ones are history.
-      final latest = <String, AccountBalance>{};
-
-      for (final row in rows) {
-        final transaction = row.readTable(_db.transactions);
-        final message = row.readTable(_db.messages);
-        final key = '${transaction.provider.name}|${transaction.accountRef ?? ''}';
-        if (latest.containsKey(key)) continue;
-
-        latest[key] = AccountBalance(
-          provider: _providerLabel(transaction.provider),
-          accountRef: transaction.accountRef,
-          amount: transaction.reportedBalanceMinor! / 100,
-          reportedAt: transaction.transactionAt ?? message.receivedAt,
+    // Picked by the database rather than by reading every transaction that
+    // ever reported a balance and folding them in Dart.
+    //
+    // Ranked rather than grouped with MAX: providers batch messages stating
+    // the same time, and MAX leaves SQLite free to return any row from the
+    // tie. The ordering here is explicit, and matches the lists: stated time
+    // first, then arrival.
+    return _db
+        .customSelect(
+          'SELECT provider, account_ref, balance, reported_at FROM ('
+          'SELECT t.provider AS provider, t.account_ref AS account_ref, '
+          't.reported_balance_minor AS balance, '
+          'COALESCE(t.transaction_at, m.received_at) AS reported_at, '
+          'ROW_NUMBER() OVER ('
+          "PARTITION BY t.provider, COALESCE(t.account_ref, '') "
+          'ORDER BY COALESCE(t.transaction_at, m.received_at) DESC, '
+          'm.received_at DESC) AS rank '
+          'FROM transactions t '
+          'INNER JOIN messages m ON m.id = t.message_id '
+          'WHERE t.reported_balance_minor IS NOT NULL'
+          ') WHERE rank = 1 ORDER BY reported_at DESC',
+          readsFrom: {_db.transactions, _db.messages},
+        )
+        .watch()
+        .map(
+          (rows) => rows.map((row) {
+            final provider = ProviderType.values.firstWhere(
+              (value) => value.name == row.read<String>('provider'),
+              orElse: () => ProviderType.unknown,
+            );
+            return AccountBalance(
+              provider: _providerLabel(provider),
+              accountRef: row.read<String?>('account_ref'),
+              amount: (row.read<int?>('balance') ?? 0) / 100,
+              reportedAt: DateTime.fromMillisecondsSinceEpoch(
+                row.read<int>('reported_at'),
+                isUtc: true,
+              ),
+            );
+          }).toList(),
         );
-      }
-
-      final balances = latest.values.toList()
-        ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt));
-      return balances;
-    });
   }
 
   static List<TransactionDirection> _directionsFor(TxKind kind) {

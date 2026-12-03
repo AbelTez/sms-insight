@@ -72,7 +72,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final theme = Theme.of(context);
     final tokens = theme.tokens;
 
-    final transactionsAsync = ref.watch(transactionsProvider(const TransactionQuery()));
+    final recentAsync = ref.watch(recentTransactionsProvider);
+    final flowAsync = ref.watch(moneyFlowProvider(_period));
     final resourcesAsync = ref.watch(resourcesProvider);
     final balances = ref.watch(accountBalancesProvider).value ?? const [];
     final capability = ref.watch(ingestionCapabilityProvider).value;
@@ -80,15 +81,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     // One spinner until the first read lands, so an empty dashboard is never
     // mistaken for one that is still loading.
-    if (transactionsAsync.isLoading && resourcesAsync.isLoading) {
+    if (recentAsync.isLoading && resourcesAsync.isLoading) {
       return const Center(child: CircularProgressIndicator(strokeWidth: 2));
     }
 
-    final transactions = transactionsAsync.value?.transactions ?? const <TransactionView>[];
     final resources = resourcesAsync.value?.resources ?? const <ResourceView>[];
-
-    final summary = MoneyFlowSummary.from(transactions, _period);
-    final recent = transactions.take(4).toList();
+    // Totalled by the database over the chosen window, rather than by
+    // reading every transaction into memory on each rebuild.
+    final flow = flowAsync.value ?? const MoneyFlow(received: 0, sent: 0, transactionCount: 0);
+    final recent = recentAsync.value ?? const <TransactionView>[];
     final carousel = resources.take(3).toList();
     final expiring = _expiringSoon(resources);
 
@@ -135,7 +136,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: _MoneyFlowCard(
-            summary: summary,
+            flow: flow,
             accountCount: balances.length,
             period: _period,
             onPeriodChanged: (value) => setState(() => _period = value),
@@ -277,13 +278,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 /// any message reported.
 class _MoneyFlowCard extends StatelessWidget {
   const _MoneyFlowCard({
-    required this.summary,
+    required this.flow,
     required this.accountCount,
     required this.period,
     required this.onPeriodChanged,
   });
 
-  final MoneyFlowSummary summary;
+  final MoneyFlow flow;
   final int accountCount;
   final FlowPeriod period;
   final ValueChanged<FlowPeriod> onPeriodChanged;
@@ -329,7 +330,7 @@ class _MoneyFlowCard extends StatelessWidget {
                 child: _FlowTotal(
                   icon: AppIcons.incoming,
                   label: 'Received',
-                  amount: summary.received,
+                  amount: flow.received,
                   onInk: onInk,
                 ),
               ),
@@ -338,7 +339,7 @@ class _MoneyFlowCard extends StatelessWidget {
                 child: _FlowTotal(
                   icon: AppIcons.outgoing,
                   label: 'Sent & debited',
-                  amount: summary.sentAndDebited,
+                  amount: flow.sent,
                   onInk: onInk,
                 ),
               ),

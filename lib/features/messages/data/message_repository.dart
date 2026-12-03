@@ -13,9 +13,16 @@ class MessageRepository {
   /// Newest first. Unrecognised messages are included by default: they are
   /// kept deliberately, and hiding them would hide the templates the parsers
   /// still need.
+  /// How many messages the archive renders at once.
+  ///
+  /// Every row carries a full message body, so this is the heaviest read in
+  /// the app; left unbounded it grows with every SMS the phone receives.
+  static const int maxRows = 200;
+
   Stream<List<MessageView>> watchMessages({bool? recognizedOnly}) {
     final query = _db.select(_db.messages)
-      ..orderBy([(row) => drift.OrderingTerm.desc(row.receivedAt)]);
+      ..orderBy([(row) => drift.OrderingTerm.desc(row.receivedAt)])
+      ..limit(maxRows);
 
     if (recognizedOnly == true) {
       query.where(

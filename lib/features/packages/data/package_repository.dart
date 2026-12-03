@@ -16,6 +16,9 @@ class ResourcePage {
 class PackageRepository {
   PackageRepository(this._db);
 
+  /// How many readings are considered when building the resource list.
+  static const int maxReadings = 400;
+
   final AppDatabase _db;
 
   /// One entry per bundle, carrying its latest reading and the readings before
@@ -36,7 +39,11 @@ class PackageRepository {
         _db.packageInstances,
         _db.packageInstances.id.equalsExp(_db.packageBalances.packageInstanceId),
       ),
-    ])..orderBy([drift.OrderingTerm.desc(_db.packageBalances.observedAt)]);
+    ])
+      ..orderBy([drift.OrderingTerm.desc(_db.packageBalances.observedAt)])
+      // The newest readings are the ones shown; older ones only lengthen a
+      // history nobody scrolls to the end of.
+      ..limit(maxReadings);
 
     return query.watch().map((rows) {
       final groups = <String, List<_Reading>>{};

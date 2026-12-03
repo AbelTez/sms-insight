@@ -18,12 +18,25 @@ class InsightsRepository {
     final end = DateTime(month.year, month.month + 1);
     final previousStart = DateTime(month.year, month.month - 1);
 
+    final occurredAt = drift.coalesce([
+      _db.transactions.transactionAt,
+      _db.messages.receivedAt,
+    ]);
+
+    // Only the month being shown and the one before it, which is all the
+    // comparison needs. Reading the whole history to summarise thirty days
+    // is what made this screen slow to open.
     final query = _db.select(_db.transactions).join([
       drift.innerJoin(
         _db.messages,
         _db.messages.id.equalsExp(_db.transactions.messageId),
       ),
-    ]);
+    ])..where(
+      occurredAt.isBetweenValues(
+        previousStart.toUtc().millisecondsSinceEpoch,
+        end.toUtc().millisecondsSinceEpoch - 1,
+      ),
+    );
 
     return query.watch().map((rows) {
       final inMonth = <_Movement>[];

@@ -25,6 +25,7 @@ import '../../features/packages/data/package_repository.dart';
 import '../../features/settings/data/data_management_repository.dart';
 import '../../features/settings/data/trusted_sender_repository.dart';
 import '../../features/transactions/data/transaction_repository.dart';
+import '../../features/dashboard/presentation/money_flow.dart';
 import '../../features/transactions/presentation/models/transaction_view.dart';
 import '../../features/parsing/domain/parser_result.dart';
 import '../../features/security/data/app_lock_repository.dart';
@@ -259,6 +260,25 @@ final monthlyInsightsProvider =
     StreamProvider.family<MonthlyInsights, DateTime>((ref, month) {
       return ref.watch(insightsRepositoryProvider).watchMonth(month);
     });
+
+/// The handful of transactions the dashboard shows.
+final recentTransactionsProvider = StreamProvider<List<TransactionView>>(
+  (ref) => ref.watch(transactionRepositoryProvider).watchRecent(),
+);
+
+/// Money in and out over a window, totalled by the database.
+final moneyFlowProvider = StreamProvider.family<MoneyFlow, FlowPeriod>((
+  ref,
+  period,
+) {
+  final now = DateTime.now();
+  final since = switch (period) {
+    FlowPeriod.today => DateTime(now.year, now.month, now.day),
+    FlowPeriod.week => now.subtract(const Duration(days: 7)),
+    FlowPeriod.month => now.subtract(const Duration(days: 30)),
+  };
+  return ref.watch(transactionRepositoryProvider).watchMoneyFlow(since);
+});
 
 /// Every account's latest reported balance.
 final accountBalancesProvider = StreamProvider<List<AccountBalance>>(
