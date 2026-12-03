@@ -2,9 +2,12 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../../core/formatting/formatters.dart';
+import '../../alerts/domain/alert_model.dart';
 import '../../messages/domain/sms_message.dart';
 import '../../packages/domain/package_model.dart';
 import '../../parsing/domain/parser_result.dart';
+import '../../transactions/domain/transaction_model.dart';
 import '../domain/message_store.dart';
 
 /// Drift-backed ingestion writes.
@@ -118,7 +121,15 @@ class DriftMessageStore implements MessageStore {
         );
       }
 
-      final alert = result.alert;
+      // Parsers raise alerts for what a single message says — a security
+      // code, an expiry notice. A plain transaction says nothing of the
+      // sort, so the alert for it is made here, where the record is written.
+      // It is recorded regardless of notification preferences: those govern
+      // whether the phone buzzes, not whether the app keeps a log.
+      final alert = result.alert ??
+          (transaction == null
+              ? null
+              : _transactionAlert(message.id, transaction, now));
       if (alert != null) {
         await _db.into(_db.alerts).insert(
           AlertsCompanion.insert(
@@ -136,6 +147,44 @@ class DriftMessageStore implements MessageStore {
 
       return true;
     });
+  }
+
+  /// Describes a transaction plainly enough to read at a glance.
+  static AlertRecord _transactionAlert(
+    String messageId,
+    ParsedTransaction transaction,
+    DateTime now,
+  ) {
+    final isIncoming = transaction.transactionDirection == TransactionDirection.incoming;
+    final counterparty = transaction.counterpartyName;
+
+    return AlertRecord(
+      id: _uuid.v4(),
+      messageId: messageId,
+      alertType: AlertType.transaction,
+      title: isIncoming
+          ? 'Received ${transaction.currency} ${formatEtb(transaction.amount)}'
+          : 'Sent ${transaction.currency} ${formatEtb(transaction.amount)}',
+      description: counterparty == null
+          ? _providerName(transaction.provider)
+          : '${isIncoming ? 'From' : 'To'} $counterparty via '
+                '${_providerName(transaction.provider)}',
+      // Informational: money moving is expected, and only the user can say
+      // whether a particular movement is a problem.
+      priority: 1,
+      createdAt: now,
+    );
+  }
+
+  static String _providerName(ProviderType provider) {
+    return switch (provider) {
+      ProviderType.cbe => 'CBE',
+      ProviderType.cbeBirr => 'CBE Birr',
+      ProviderType.telebirr => 'Telebirr',
+      ProviderType.ethioTelecom => 'Ethio Telecom',
+      ProviderType.boa => 'Bank of Abyssinia',
+      ProviderType.unknown => 'Unknown provider',
+    };
   }
 
   /// Finds the bundle this reading belongs to, creating it when it is new.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +27,7 @@ class _IngestionDrainerState extends ConsumerState<IngestionDrainer>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(ref.read(notificationServiceProvider).initialise());
     _drain();
   }
 
@@ -45,6 +48,9 @@ class _IngestionDrainerState extends ConsumerState<IngestionDrainer>
   Future<void> _drain() async {
     try {
       await ref.read(drainStagedMessagesProvider)();
+      // Immediately after, so anything recorded just now is announced
+      // rather than waiting for the next launch.
+      await ref.read(deliverAlertsProvider)();
     } on Object {
       // Staged messages are only acknowledged once stored, so anything that
       // fails here is retried on the next resume. Failing to import is never

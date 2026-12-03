@@ -120,7 +120,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             subtitle: 'Only messages from CBE, Telebirr and Ethio Telecom '
                 'addresses are recorded.',
             onTap: () async {
-              await ref.read(smsGatewayProvider).requestPermission();
+              final result = await ref.read(smsGatewayProvider).requestPermission();
+              if (result == IngestionCapability.active) {
+                await ref.read(notificationServiceProvider).requestPermission();
+              }
               ref.invalidate(ingestionCapabilityProvider);
             },
           ),

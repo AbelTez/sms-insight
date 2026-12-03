@@ -14,6 +14,7 @@ import 'converters.dart';
 import 'tables/alert_tables.dart';
 import 'tables/message_tables.dart';
 import 'tables/package_tables.dart';
+import 'tables/preference_tables.dart';
 import 'tables/profile_tables.dart';
 import 'tables/sender_tables.dart';
 import 'tables/transaction_tables.dart';
@@ -21,6 +22,7 @@ import 'tables/transaction_tables.dart';
 export 'tables/alert_tables.dart';
 export 'tables/message_tables.dart';
 export 'tables/package_tables.dart';
+export 'tables/preference_tables.dart';
 export 'tables/profile_tables.dart';
 export 'tables/sender_tables.dart';
 export 'tables/transaction_tables.dart';
@@ -38,6 +40,7 @@ part 'app_database.g.dart';
     ParseAttempts,
     TrustedSenders,
     Profiles,
+    Preferences,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -48,7 +51,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.withExecutor(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -63,6 +66,11 @@ class AppDatabase extends _$AppDatabase {
       // asked for once, on the next launch.
       if (from < 3) {
         await m.createTable(profiles);
+      }
+      // 4 adds notification preferences. Defaults apply to existing
+      // installs, so nobody is opted into something they did not choose.
+      if (from < 4) {
+        await m.createTable(preferences);
       }
     },
     beforeOpen: (details) async {

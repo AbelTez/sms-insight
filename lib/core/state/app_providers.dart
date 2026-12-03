@@ -8,6 +8,11 @@ import '../../features/ingestion/domain/drain_staged_messages_use_case.dart';
 import '../../features/ingestion/domain/ingest_message_use_case.dart';
 import '../../features/ingestion/domain/sms_gateway.dart';
 import '../../features/messages/data/message_repository.dart';
+import '../../features/notifications/data/local_notification_service.dart';
+import '../../features/notifications/data/preferences_repository.dart';
+import '../../features/notifications/domain/deliver_alerts_use_case.dart';
+import '../../features/notifications/domain/notification_preferences.dart';
+import '../../features/notifications/domain/notification_service.dart';
 import '../../features/onboarding/data/user_profile_repository.dart';
 import '../../features/onboarding/domain/user_profile.dart';
 import '../../features/messages/presentation/models/message_view.dart';
@@ -46,6 +51,29 @@ final messageRepositoryProvider = Provider<MessageRepository>(
 
 final dataManagementRepositoryProvider = Provider<DataManagementRepository>(
   (ref) => DataManagementRepository(ref.watch(appDatabaseProvider)),
+);
+
+final preferencesRepositoryProvider = Provider<PreferencesRepository>(
+  (ref) => PreferencesRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// Notification preferences, defaulted until the user changes them.
+final preferencesProvider = StreamProvider<NotificationPreferences>(
+  (ref) => ref.watch(preferencesRepositoryProvider).watch(),
+);
+
+/// Shows notifications. Overridden in tests with a recorder.
+final notificationServiceProvider = Provider<NotificationService>(
+  (ref) => LocalNotificationService(),
+);
+
+/// Announces alerts the user has not been told about yet.
+final deliverAlertsProvider = Provider<DeliverAlertsUseCase>(
+  (ref) => DeliverAlertsUseCase(
+    alerts: ref.watch(alertRepositoryProvider),
+    preferences: ref.watch(preferencesRepositoryProvider),
+    notifications: ref.watch(notificationServiceProvider),
+  ),
 );
 
 final userProfileRepositoryProvider = Provider<UserProfileRepository>(

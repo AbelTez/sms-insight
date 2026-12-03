@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' as drift;
 
 import '../../../core/database/app_database.dart';
+import '../domain/alert_model.dart';
 import '../presentation/models/alert_view.dart';
 
 /// Reads and updates alerts.
@@ -24,6 +25,38 @@ class AlertRepository {
       ..addColumns([count])
       ..where(_db.alerts.isRead.equals(false));
     return query.watchSingle().map((row) => row.read(count) ?? 0);
+  }
+
+  /// Alerts recorded after [since], oldest first.
+  ///
+  /// Oldest first so that if several arrive at once they are announced in
+  /// the order they happened.
+  Future<List<AlertRecord>> createdAfter(DateTime? since) async {
+    final query = _db.select(_db.alerts)
+      ..orderBy([(row) => drift.OrderingTerm.asc(row.createdAt)]);
+    if (since != null) {
+      // The column stores epoch milliseconds through a converter, so the
+      // comparison is made in the stored type.
+      query.where(
+        (row) => row.createdAt.isBiggerThanValue(since.toUtc().millisecondsSinceEpoch),
+      );
+    }
+
+    final rows = await query.get();
+    return rows
+        .map(
+          (row) => AlertRecord(
+            id: row.id,
+            messageId: row.messageId,
+            alertType: row.alertType,
+            title: row.title,
+            description: row.description,
+            priority: row.priority,
+            isRead: row.isRead,
+            createdAt: row.createdAt,
+          ),
+        )
+        .toList();
   }
 
   Future<void> setRead(String id, {required bool isRead}) {

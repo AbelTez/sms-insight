@@ -2,7 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/state/app_providers.dart';
+import '../../../core/formatting/formatters.dart';
 import '../../ingestion/domain/sms_gateway.dart';
+import '../../notifications/domain/notification_preferences.dart';
 import '../data/data_management_repository.dart';
 
 import '../../../shared/theme/app_icons.dart';
@@ -33,10 +35,32 @@ class SettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _SettingsScreenState extends ConsumerState<SettingsScreen> {
-  bool _appLock = true;
-  bool _hideAmounts = true;
-  bool _transactionAlerts = true;
-  bool _expiryReminders = true;
+  Future<void> _update(NotificationPreferences next) {
+    return ref.read(preferencesRepositoryProvider).save(next);
+  }
+
+  /// Asks for one end of the quiet window.
+  Future<void> _pickQuietHour(
+    NotificationPreferences preferences, {
+    required bool isStart,
+  }) async {
+    final current = isStart
+        ? preferences.quietHoursStartMinute
+        : preferences.quietHoursEndMinute;
+
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+    );
+    if (picked == null) return;
+
+    final minutes = picked.hour * 60 + picked.minute;
+    await _update(
+      isStart
+          ? preferences.copyWith(quietHoursStartMinute: minutes)
+          : preferences.copyWith(quietHoursEndMinute: minutes),
+    );
+  }
 
   void _notYet(String what) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(what)));
@@ -103,6 +127,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// any prompt elsewhere update together.
   Future<void> _requestReception() async {
     final result = await ref.read(smsGatewayProvider).requestPermission();
+    // Asked together, because reading messages the user is never told about
+    // is not what they turned this on for.
+    if (result == IngestionCapability.active) {
+      await ref.read(notificationServiceProvider).requestPermission();
+    }
     ref.invalidate(ingestionCapabilityProvider);
     if (!mounted) return;
     if (result == IngestionCapability.active) {
@@ -141,6 +170,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final tokens = theme.tokens;
     final capability = ref.watch(ingestionCapabilityProvider).value ??
         IngestionCapability.unsupported;
+    final preferences =
+        ref.watch(preferencesProvider).value ?? const NotificationPreferences();
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -158,21 +189,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: DividedColumn(
             children: [
+              // No switch until there is a lock behind it: a control that
+              // claims a protection the app does not provide is worse than
+              // none at all.
               _SettingsRow(
                 icon: AppIcons.lock,
                 label: 'App lock',
-                subtitle: 'Fingerprint or PIN',
-                trailing: AppToggle(
-                  value: _appLock,
-                  onChanged: (value) => setState(() => _appLock = value),
+                subtitle: 'Not set up yet',
+                onTap: () => _notYet(
+                  'Locking the app with a fingerprint or PIN is not built yet.',
                 ),
+                trailing: const _Chevron(),
               ),
               _SettingsRow(
                 icon: AppIcons.hideAmounts,
-                label: 'Hide amounts on lock screen',
+                label: 'Hide amounts in notifications',
+                subtitle: preferences.hideAmounts
+                    ? 'Notifications say what happened, not how much'
+                    : 'Notifications may show amounts and names',
                 trailing: AppToggle(
-                  value: _hideAmounts,
-                  onChanged: (value) => setState(() => _hideAmounts = value),
+                  value: preferences.hideAmounts,
+                  onChanged: (value) =>
+                      _update(preferences.copyWith(hideAmounts: value)),
                 ),
               ),
             ],
@@ -187,25 +225,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 icon: AppIcons.alerts,
                 label: 'Transaction alerts',
                 trailing: AppToggle(
-                  value: _transactionAlerts,
-                  onChanged: (value) => setState(() => _transactionAlerts = value),
+                  value: preferences.transactionAlerts,
+                  onChanged: (value) =>
+                      _update(preferences.copyWith(transactionAlerts: value)),
                 ),
               ),
               _SettingsRow(
                 icon: AppIcons.packages,
                 label: 'Package expiry reminders',
                 trailing: AppToggle(
-                  value: _expiryReminders,
-                  onChanged: (value) => setState(() => _expiryReminders = value),
+                  value: preferences.expiryReminders,
+                  onChanged: (value) =>
+                      _update(preferences.copyWith(expiryReminders: value)),
                 ),
               ),
               _SettingsRow(
                 icon: AppIcons.quietHours,
                 label: 'Quiet hours',
-                subtitle: '10:00 PM – 7:00 AM',
-                onTap: () => _notYet('Quiet hours arrive with notifications.'),
-                trailing: const _Chevron(),
+                subtitle: preferences.quietHoursEnabled
+                    ? '${formatMinuteOfDay(preferences.quietHoursStartMinute)} – '
+                          '${formatMinuteOfDay(preferences.quietHoursEndMinute)}'
+                    : 'Off',
+                trailing: AppToggle(
+                  value: preferences.quietHoursEnabled,
+                  onChanged: (value) =>
+                      _update(preferences.copyWith(quietHoursEnabled: value)),
+                ),
               ),
+              if (preferences.quietHoursEnabled) ...[
+                _SettingsRow(
+                  icon: AppIcons.quietHours,
+                  label: 'Quiet from',
+                  subtitle: formatMinuteOfDay(preferences.quietHoursStartMinute),
+                  onTap: () => _pickQuietHour(preferences, isStart: true),
+                  trailing: const _Chevron(),
+                ),
+                _SettingsRow(
+                  icon: AppIcons.quietHours,
+                  label: 'Quiet until',
+                  subtitle: formatMinuteOfDay(preferences.quietHoursEndMinute),
+                  onTap: () => _pickQuietHour(preferences, isStart: false),
+                  trailing: const _Chevron(),
+                ),
+              ],
             ],
           ),
         ),

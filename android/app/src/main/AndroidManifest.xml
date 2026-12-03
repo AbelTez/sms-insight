@@ -3,6 +3,8 @@
          supplies the originating address that makes a record verifiable.
          Pasted text has no address and is never recorded. -->
     <uses-permission android:name="android.permission.RECEIVE_SMS"/>
+    <!-- Android 13 and later require this before anything can be posted. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
         android:label="sms_insight"

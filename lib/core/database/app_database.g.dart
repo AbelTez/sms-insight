@@ -4640,6 +4640,580 @@ class ProfilesCompanion extends UpdateCompanion<Profile> {
   }
 }
 
+class $PreferencesTable extends Preferences
+    with TableInfo<$PreferencesTable, Preference> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PreferencesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  static const VerificationMeta _transactionAlertsMeta = const VerificationMeta(
+    'transactionAlerts',
+  );
+  @override
+  late final GeneratedColumn<bool> transactionAlerts = GeneratedColumn<bool>(
+    'transaction_alerts',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("transaction_alerts" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _expiryRemindersMeta = const VerificationMeta(
+    'expiryReminders',
+  );
+  @override
+  late final GeneratedColumn<bool> expiryReminders = GeneratedColumn<bool>(
+    'expiry_reminders',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("expiry_reminders" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _hideAmountsInNotificationsMeta =
+      const VerificationMeta('hideAmountsInNotifications');
+  @override
+  late final GeneratedColumn<bool> hideAmountsInNotifications =
+      GeneratedColumn<bool>(
+        'hide_amounts_in_notifications',
+        aliasedName,
+        false,
+        type: DriftSqlType.bool,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'CHECK ("hide_amounts_in_notifications" IN (0, 1))',
+        ),
+        defaultValue: const Constant(true),
+      );
+  static const VerificationMeta _quietHoursEnabledMeta = const VerificationMeta(
+    'quietHoursEnabled',
+  );
+  @override
+  late final GeneratedColumn<bool> quietHoursEnabled = GeneratedColumn<bool>(
+    'quiet_hours_enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("quiet_hours_enabled" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _quietHoursStartMinuteMeta =
+      const VerificationMeta('quietHoursStartMinute');
+  @override
+  late final GeneratedColumn<int> quietHoursStartMinute = GeneratedColumn<int>(
+    'quiet_hours_start_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(22 * 60),
+  );
+  static const VerificationMeta _quietHoursEndMinuteMeta =
+      const VerificationMeta('quietHoursEndMinute');
+  @override
+  late final GeneratedColumn<int> quietHoursEndMinute = GeneratedColumn<int>(
+    'quiet_hours_end_minute',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(7 * 60),
+  );
+  static const VerificationMeta _lastNotifiedAtMillisMeta =
+      const VerificationMeta('lastNotifiedAtMillis');
+  @override
+  late final GeneratedColumn<int> lastNotifiedAtMillis = GeneratedColumn<int>(
+    'last_notified_at_millis',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    transactionAlerts,
+    expiryReminders,
+    hideAmountsInNotifications,
+    quietHoursEnabled,
+    quietHoursStartMinute,
+    quietHoursEndMinute,
+    lastNotifiedAtMillis,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'preferences';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Preference> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('transaction_alerts')) {
+      context.handle(
+        _transactionAlertsMeta,
+        transactionAlerts.isAcceptableOrUnknown(
+          data['transaction_alerts']!,
+          _transactionAlertsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('expiry_reminders')) {
+      context.handle(
+        _expiryRemindersMeta,
+        expiryReminders.isAcceptableOrUnknown(
+          data['expiry_reminders']!,
+          _expiryRemindersMeta,
+        ),
+      );
+    }
+    if (data.containsKey('hide_amounts_in_notifications')) {
+      context.handle(
+        _hideAmountsInNotificationsMeta,
+        hideAmountsInNotifications.isAcceptableOrUnknown(
+          data['hide_amounts_in_notifications']!,
+          _hideAmountsInNotificationsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('quiet_hours_enabled')) {
+      context.handle(
+        _quietHoursEnabledMeta,
+        quietHoursEnabled.isAcceptableOrUnknown(
+          data['quiet_hours_enabled']!,
+          _quietHoursEnabledMeta,
+        ),
+      );
+    }
+    if (data.containsKey('quiet_hours_start_minute')) {
+      context.handle(
+        _quietHoursStartMinuteMeta,
+        quietHoursStartMinute.isAcceptableOrUnknown(
+          data['quiet_hours_start_minute']!,
+          _quietHoursStartMinuteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('quiet_hours_end_minute')) {
+      context.handle(
+        _quietHoursEndMinuteMeta,
+        quietHoursEndMinute.isAcceptableOrUnknown(
+          data['quiet_hours_end_minute']!,
+          _quietHoursEndMinuteMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_notified_at_millis')) {
+      context.handle(
+        _lastNotifiedAtMillisMeta,
+        lastNotifiedAtMillis.isAcceptableOrUnknown(
+          data['last_notified_at_millis']!,
+          _lastNotifiedAtMillisMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Preference map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Preference(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      transactionAlerts: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}transaction_alerts'],
+      )!,
+      expiryReminders: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}expiry_reminders'],
+      )!,
+      hideAmountsInNotifications: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}hide_amounts_in_notifications'],
+      )!,
+      quietHoursEnabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}quiet_hours_enabled'],
+      )!,
+      quietHoursStartMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quiet_hours_start_minute'],
+      )!,
+      quietHoursEndMinute: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}quiet_hours_end_minute'],
+      )!,
+      lastNotifiedAtMillis: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_notified_at_millis'],
+      ),
+    );
+  }
+
+  @override
+  $PreferencesTable createAlias(String alias) {
+    return $PreferencesTable(attachedDatabase, alias);
+  }
+}
+
+class Preference extends DataClass implements Insertable<Preference> {
+  /// Always 1.
+  final int id;
+  final bool transactionAlerts;
+  final bool expiryReminders;
+
+  /// Whether a notification may show amounts and counterparties.
+  ///
+  /// Defaults to hiding them: a notification is readable by anyone glancing
+  /// at the phone, so the private option is the one that should not need
+  /// choosing.
+  final bool hideAmountsInNotifications;
+  final bool quietHoursEnabled;
+
+  /// Minutes from midnight, local time.
+  final int quietHoursStartMinute;
+  final int quietHoursEndMinute;
+
+  /// The newest alert already announced, as epoch milliseconds.
+  ///
+  /// Without it a restart would re-notify everything in the table, which is
+  /// how an app ends up buzzing twenty times after being reopened.
+  final int? lastNotifiedAtMillis;
+  const Preference({
+    required this.id,
+    required this.transactionAlerts,
+    required this.expiryReminders,
+    required this.hideAmountsInNotifications,
+    required this.quietHoursEnabled,
+    required this.quietHoursStartMinute,
+    required this.quietHoursEndMinute,
+    this.lastNotifiedAtMillis,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['transaction_alerts'] = Variable<bool>(transactionAlerts);
+    map['expiry_reminders'] = Variable<bool>(expiryReminders);
+    map['hide_amounts_in_notifications'] = Variable<bool>(
+      hideAmountsInNotifications,
+    );
+    map['quiet_hours_enabled'] = Variable<bool>(quietHoursEnabled);
+    map['quiet_hours_start_minute'] = Variable<int>(quietHoursStartMinute);
+    map['quiet_hours_end_minute'] = Variable<int>(quietHoursEndMinute);
+    if (!nullToAbsent || lastNotifiedAtMillis != null) {
+      map['last_notified_at_millis'] = Variable<int>(lastNotifiedAtMillis);
+    }
+    return map;
+  }
+
+  PreferencesCompanion toCompanion(bool nullToAbsent) {
+    return PreferencesCompanion(
+      id: Value(id),
+      transactionAlerts: Value(transactionAlerts),
+      expiryReminders: Value(expiryReminders),
+      hideAmountsInNotifications: Value(hideAmountsInNotifications),
+      quietHoursEnabled: Value(quietHoursEnabled),
+      quietHoursStartMinute: Value(quietHoursStartMinute),
+      quietHoursEndMinute: Value(quietHoursEndMinute),
+      lastNotifiedAtMillis: lastNotifiedAtMillis == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastNotifiedAtMillis),
+    );
+  }
+
+  factory Preference.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Preference(
+      id: serializer.fromJson<int>(json['id']),
+      transactionAlerts: serializer.fromJson<bool>(json['transactionAlerts']),
+      expiryReminders: serializer.fromJson<bool>(json['expiryReminders']),
+      hideAmountsInNotifications: serializer.fromJson<bool>(
+        json['hideAmountsInNotifications'],
+      ),
+      quietHoursEnabled: serializer.fromJson<bool>(json['quietHoursEnabled']),
+      quietHoursStartMinute: serializer.fromJson<int>(
+        json['quietHoursStartMinute'],
+      ),
+      quietHoursEndMinute: serializer.fromJson<int>(
+        json['quietHoursEndMinute'],
+      ),
+      lastNotifiedAtMillis: serializer.fromJson<int?>(
+        json['lastNotifiedAtMillis'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'transactionAlerts': serializer.toJson<bool>(transactionAlerts),
+      'expiryReminders': serializer.toJson<bool>(expiryReminders),
+      'hideAmountsInNotifications': serializer.toJson<bool>(
+        hideAmountsInNotifications,
+      ),
+      'quietHoursEnabled': serializer.toJson<bool>(quietHoursEnabled),
+      'quietHoursStartMinute': serializer.toJson<int>(quietHoursStartMinute),
+      'quietHoursEndMinute': serializer.toJson<int>(quietHoursEndMinute),
+      'lastNotifiedAtMillis': serializer.toJson<int?>(lastNotifiedAtMillis),
+    };
+  }
+
+  Preference copyWith({
+    int? id,
+    bool? transactionAlerts,
+    bool? expiryReminders,
+    bool? hideAmountsInNotifications,
+    bool? quietHoursEnabled,
+    int? quietHoursStartMinute,
+    int? quietHoursEndMinute,
+    Value<int?> lastNotifiedAtMillis = const Value.absent(),
+  }) => Preference(
+    id: id ?? this.id,
+    transactionAlerts: transactionAlerts ?? this.transactionAlerts,
+    expiryReminders: expiryReminders ?? this.expiryReminders,
+    hideAmountsInNotifications:
+        hideAmountsInNotifications ?? this.hideAmountsInNotifications,
+    quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+    quietHoursStartMinute: quietHoursStartMinute ?? this.quietHoursStartMinute,
+    quietHoursEndMinute: quietHoursEndMinute ?? this.quietHoursEndMinute,
+    lastNotifiedAtMillis: lastNotifiedAtMillis.present
+        ? lastNotifiedAtMillis.value
+        : this.lastNotifiedAtMillis,
+  );
+  Preference copyWithCompanion(PreferencesCompanion data) {
+    return Preference(
+      id: data.id.present ? data.id.value : this.id,
+      transactionAlerts: data.transactionAlerts.present
+          ? data.transactionAlerts.value
+          : this.transactionAlerts,
+      expiryReminders: data.expiryReminders.present
+          ? data.expiryReminders.value
+          : this.expiryReminders,
+      hideAmountsInNotifications: data.hideAmountsInNotifications.present
+          ? data.hideAmountsInNotifications.value
+          : this.hideAmountsInNotifications,
+      quietHoursEnabled: data.quietHoursEnabled.present
+          ? data.quietHoursEnabled.value
+          : this.quietHoursEnabled,
+      quietHoursStartMinute: data.quietHoursStartMinute.present
+          ? data.quietHoursStartMinute.value
+          : this.quietHoursStartMinute,
+      quietHoursEndMinute: data.quietHoursEndMinute.present
+          ? data.quietHoursEndMinute.value
+          : this.quietHoursEndMinute,
+      lastNotifiedAtMillis: data.lastNotifiedAtMillis.present
+          ? data.lastNotifiedAtMillis.value
+          : this.lastNotifiedAtMillis,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Preference(')
+          ..write('id: $id, ')
+          ..write('transactionAlerts: $transactionAlerts, ')
+          ..write('expiryReminders: $expiryReminders, ')
+          ..write('hideAmountsInNotifications: $hideAmountsInNotifications, ')
+          ..write('quietHoursEnabled: $quietHoursEnabled, ')
+          ..write('quietHoursStartMinute: $quietHoursStartMinute, ')
+          ..write('quietHoursEndMinute: $quietHoursEndMinute, ')
+          ..write('lastNotifiedAtMillis: $lastNotifiedAtMillis')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    transactionAlerts,
+    expiryReminders,
+    hideAmountsInNotifications,
+    quietHoursEnabled,
+    quietHoursStartMinute,
+    quietHoursEndMinute,
+    lastNotifiedAtMillis,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Preference &&
+          other.id == this.id &&
+          other.transactionAlerts == this.transactionAlerts &&
+          other.expiryReminders == this.expiryReminders &&
+          other.hideAmountsInNotifications == this.hideAmountsInNotifications &&
+          other.quietHoursEnabled == this.quietHoursEnabled &&
+          other.quietHoursStartMinute == this.quietHoursStartMinute &&
+          other.quietHoursEndMinute == this.quietHoursEndMinute &&
+          other.lastNotifiedAtMillis == this.lastNotifiedAtMillis);
+}
+
+class PreferencesCompanion extends UpdateCompanion<Preference> {
+  final Value<int> id;
+  final Value<bool> transactionAlerts;
+  final Value<bool> expiryReminders;
+  final Value<bool> hideAmountsInNotifications;
+  final Value<bool> quietHoursEnabled;
+  final Value<int> quietHoursStartMinute;
+  final Value<int> quietHoursEndMinute;
+  final Value<int?> lastNotifiedAtMillis;
+  const PreferencesCompanion({
+    this.id = const Value.absent(),
+    this.transactionAlerts = const Value.absent(),
+    this.expiryReminders = const Value.absent(),
+    this.hideAmountsInNotifications = const Value.absent(),
+    this.quietHoursEnabled = const Value.absent(),
+    this.quietHoursStartMinute = const Value.absent(),
+    this.quietHoursEndMinute = const Value.absent(),
+    this.lastNotifiedAtMillis = const Value.absent(),
+  });
+  PreferencesCompanion.insert({
+    this.id = const Value.absent(),
+    this.transactionAlerts = const Value.absent(),
+    this.expiryReminders = const Value.absent(),
+    this.hideAmountsInNotifications = const Value.absent(),
+    this.quietHoursEnabled = const Value.absent(),
+    this.quietHoursStartMinute = const Value.absent(),
+    this.quietHoursEndMinute = const Value.absent(),
+    this.lastNotifiedAtMillis = const Value.absent(),
+  });
+  static Insertable<Preference> custom({
+    Expression<int>? id,
+    Expression<bool>? transactionAlerts,
+    Expression<bool>? expiryReminders,
+    Expression<bool>? hideAmountsInNotifications,
+    Expression<bool>? quietHoursEnabled,
+    Expression<int>? quietHoursStartMinute,
+    Expression<int>? quietHoursEndMinute,
+    Expression<int>? lastNotifiedAtMillis,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (transactionAlerts != null) 'transaction_alerts': transactionAlerts,
+      if (expiryReminders != null) 'expiry_reminders': expiryReminders,
+      if (hideAmountsInNotifications != null)
+        'hide_amounts_in_notifications': hideAmountsInNotifications,
+      if (quietHoursEnabled != null) 'quiet_hours_enabled': quietHoursEnabled,
+      if (quietHoursStartMinute != null)
+        'quiet_hours_start_minute': quietHoursStartMinute,
+      if (quietHoursEndMinute != null)
+        'quiet_hours_end_minute': quietHoursEndMinute,
+      if (lastNotifiedAtMillis != null)
+        'last_notified_at_millis': lastNotifiedAtMillis,
+    });
+  }
+
+  PreferencesCompanion copyWith({
+    Value<int>? id,
+    Value<bool>? transactionAlerts,
+    Value<bool>? expiryReminders,
+    Value<bool>? hideAmountsInNotifications,
+    Value<bool>? quietHoursEnabled,
+    Value<int>? quietHoursStartMinute,
+    Value<int>? quietHoursEndMinute,
+    Value<int?>? lastNotifiedAtMillis,
+  }) {
+    return PreferencesCompanion(
+      id: id ?? this.id,
+      transactionAlerts: transactionAlerts ?? this.transactionAlerts,
+      expiryReminders: expiryReminders ?? this.expiryReminders,
+      hideAmountsInNotifications:
+          hideAmountsInNotifications ?? this.hideAmountsInNotifications,
+      quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
+      quietHoursStartMinute:
+          quietHoursStartMinute ?? this.quietHoursStartMinute,
+      quietHoursEndMinute: quietHoursEndMinute ?? this.quietHoursEndMinute,
+      lastNotifiedAtMillis: lastNotifiedAtMillis ?? this.lastNotifiedAtMillis,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (transactionAlerts.present) {
+      map['transaction_alerts'] = Variable<bool>(transactionAlerts.value);
+    }
+    if (expiryReminders.present) {
+      map['expiry_reminders'] = Variable<bool>(expiryReminders.value);
+    }
+    if (hideAmountsInNotifications.present) {
+      map['hide_amounts_in_notifications'] = Variable<bool>(
+        hideAmountsInNotifications.value,
+      );
+    }
+    if (quietHoursEnabled.present) {
+      map['quiet_hours_enabled'] = Variable<bool>(quietHoursEnabled.value);
+    }
+    if (quietHoursStartMinute.present) {
+      map['quiet_hours_start_minute'] = Variable<int>(
+        quietHoursStartMinute.value,
+      );
+    }
+    if (quietHoursEndMinute.present) {
+      map['quiet_hours_end_minute'] = Variable<int>(quietHoursEndMinute.value);
+    }
+    if (lastNotifiedAtMillis.present) {
+      map['last_notified_at_millis'] = Variable<int>(
+        lastNotifiedAtMillis.value,
+      );
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PreferencesCompanion(')
+          ..write('id: $id, ')
+          ..write('transactionAlerts: $transactionAlerts, ')
+          ..write('expiryReminders: $expiryReminders, ')
+          ..write('hideAmountsInNotifications: $hideAmountsInNotifications, ')
+          ..write('quietHoursEnabled: $quietHoursEnabled, ')
+          ..write('quietHoursStartMinute: $quietHoursStartMinute, ')
+          ..write('quietHoursEndMinute: $quietHoursEndMinute, ')
+          ..write('lastNotifiedAtMillis: $lastNotifiedAtMillis')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4655,6 +5229,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ParseAttemptsTable parseAttempts = $ParseAttemptsTable(this);
   late final $TrustedSendersTable trustedSenders = $TrustedSendersTable(this);
   late final $ProfilesTable profiles = $ProfilesTable(this);
+  late final $PreferencesTable preferences = $PreferencesTable(this);
   late final Index idxMessagesReceivedAt = Index(
     'idx_messages_received_at',
     'CREATE INDEX idx_messages_received_at ON messages (received_at)',
@@ -4716,6 +5291,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     parseAttempts,
     trustedSenders,
     profiles,
+    preferences,
     idxMessagesReceivedAt,
     idxMessagesProviderCategory,
     idxMessagesProcessingStatus,
@@ -8100,6 +8676,280 @@ typedef $$ProfilesTableProcessedTableManager =
       Profile,
       PrefetchHooks Function()
     >;
+typedef $$PreferencesTableCreateCompanionBuilder =
+    PreferencesCompanion Function({
+      Value<int> id,
+      Value<bool> transactionAlerts,
+      Value<bool> expiryReminders,
+      Value<bool> hideAmountsInNotifications,
+      Value<bool> quietHoursEnabled,
+      Value<int> quietHoursStartMinute,
+      Value<int> quietHoursEndMinute,
+      Value<int?> lastNotifiedAtMillis,
+    });
+typedef $$PreferencesTableUpdateCompanionBuilder =
+    PreferencesCompanion Function({
+      Value<int> id,
+      Value<bool> transactionAlerts,
+      Value<bool> expiryReminders,
+      Value<bool> hideAmountsInNotifications,
+      Value<bool> quietHoursEnabled,
+      Value<int> quietHoursStartMinute,
+      Value<int> quietHoursEndMinute,
+      Value<int?> lastNotifiedAtMillis,
+    });
+
+class $$PreferencesTableFilterComposer
+    extends Composer<_$AppDatabase, $PreferencesTable> {
+  $$PreferencesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get transactionAlerts => $composableBuilder(
+    column: $table.transactionAlerts,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get expiryReminders => $composableBuilder(
+    column: $table.expiryReminders,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get hideAmountsInNotifications => $composableBuilder(
+    column: $table.hideAmountsInNotifications,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get quietHoursEnabled => $composableBuilder(
+    column: $table.quietHoursEnabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quietHoursStartMinute => $composableBuilder(
+    column: $table.quietHoursStartMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get quietHoursEndMinute => $composableBuilder(
+    column: $table.quietHoursEndMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastNotifiedAtMillis => $composableBuilder(
+    column: $table.lastNotifiedAtMillis,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$PreferencesTableOrderingComposer
+    extends Composer<_$AppDatabase, $PreferencesTable> {
+  $$PreferencesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get transactionAlerts => $composableBuilder(
+    column: $table.transactionAlerts,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get expiryReminders => $composableBuilder(
+    column: $table.expiryReminders,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get hideAmountsInNotifications => $composableBuilder(
+    column: $table.hideAmountsInNotifications,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get quietHoursEnabled => $composableBuilder(
+    column: $table.quietHoursEnabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quietHoursStartMinute => $composableBuilder(
+    column: $table.quietHoursStartMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get quietHoursEndMinute => $composableBuilder(
+    column: $table.quietHoursEndMinute,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastNotifiedAtMillis => $composableBuilder(
+    column: $table.lastNotifiedAtMillis,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$PreferencesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PreferencesTable> {
+  $$PreferencesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<bool> get transactionAlerts => $composableBuilder(
+    column: $table.transactionAlerts,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get expiryReminders => $composableBuilder(
+    column: $table.expiryReminders,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get hideAmountsInNotifications => $composableBuilder(
+    column: $table.hideAmountsInNotifications,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get quietHoursEnabled => $composableBuilder(
+    column: $table.quietHoursEnabled,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get quietHoursStartMinute => $composableBuilder(
+    column: $table.quietHoursStartMinute,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get quietHoursEndMinute => $composableBuilder(
+    column: $table.quietHoursEndMinute,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get lastNotifiedAtMillis => $composableBuilder(
+    column: $table.lastNotifiedAtMillis,
+    builder: (column) => column,
+  );
+}
+
+class $$PreferencesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PreferencesTable,
+          Preference,
+          $$PreferencesTableFilterComposer,
+          $$PreferencesTableOrderingComposer,
+          $$PreferencesTableAnnotationComposer,
+          $$PreferencesTableCreateCompanionBuilder,
+          $$PreferencesTableUpdateCompanionBuilder,
+          (
+            Preference,
+            BaseReferences<_$AppDatabase, $PreferencesTable, Preference>,
+          ),
+          Preference,
+          PrefetchHooks Function()
+        > {
+  $$PreferencesTableTableManager(_$AppDatabase db, $PreferencesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PreferencesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PreferencesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PreferencesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<bool> transactionAlerts = const Value.absent(),
+                Value<bool> expiryReminders = const Value.absent(),
+                Value<bool> hideAmountsInNotifications = const Value.absent(),
+                Value<bool> quietHoursEnabled = const Value.absent(),
+                Value<int> quietHoursStartMinute = const Value.absent(),
+                Value<int> quietHoursEndMinute = const Value.absent(),
+                Value<int?> lastNotifiedAtMillis = const Value.absent(),
+              }) => PreferencesCompanion(
+                id: id,
+                transactionAlerts: transactionAlerts,
+                expiryReminders: expiryReminders,
+                hideAmountsInNotifications: hideAmountsInNotifications,
+                quietHoursEnabled: quietHoursEnabled,
+                quietHoursStartMinute: quietHoursStartMinute,
+                quietHoursEndMinute: quietHoursEndMinute,
+                lastNotifiedAtMillis: lastNotifiedAtMillis,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<bool> transactionAlerts = const Value.absent(),
+                Value<bool> expiryReminders = const Value.absent(),
+                Value<bool> hideAmountsInNotifications = const Value.absent(),
+                Value<bool> quietHoursEnabled = const Value.absent(),
+                Value<int> quietHoursStartMinute = const Value.absent(),
+                Value<int> quietHoursEndMinute = const Value.absent(),
+                Value<int?> lastNotifiedAtMillis = const Value.absent(),
+              }) => PreferencesCompanion.insert(
+                id: id,
+                transactionAlerts: transactionAlerts,
+                expiryReminders: expiryReminders,
+                hideAmountsInNotifications: hideAmountsInNotifications,
+                quietHoursEnabled: quietHoursEnabled,
+                quietHoursStartMinute: quietHoursStartMinute,
+                quietHoursEndMinute: quietHoursEndMinute,
+                lastNotifiedAtMillis: lastNotifiedAtMillis,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PreferencesTable, Preference>(table),
+                  BaseReferences<_$AppDatabase, $PreferencesTable, Preference>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$PreferencesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PreferencesTable,
+      Preference,
+      $$PreferencesTableFilterComposer,
+      $$PreferencesTableOrderingComposer,
+      $$PreferencesTableAnnotationComposer,
+      $$PreferencesTableCreateCompanionBuilder,
+      $$PreferencesTableUpdateCompanionBuilder,
+      (
+        Preference,
+        BaseReferences<_$AppDatabase, $PreferencesTable, Preference>,
+      ),
+      Preference,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8120,4 +8970,6 @@ class $AppDatabaseManager {
       $$TrustedSendersTableTableManager(_db, _db.trustedSenders);
   $$ProfilesTableTableManager get profiles =>
       $$ProfilesTableTableManager(_db, _db.profiles);
+  $$PreferencesTableTableManager get preferences =>
+      $$PreferencesTableTableManager(_db, _db.preferences);
 }

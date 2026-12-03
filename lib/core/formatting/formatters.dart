@@ -93,3 +93,10 @@ String formatHeaderDate(DateTime when) => _headerDate.format(when.toLocal());
 final DateFormat _monthLabel = DateFormat('MMMM yyyy');
 
 String formatMonthLabel(DateTime when) => _monthLabel.format(when.toLocal());
+
+/// "10:00 PM" from minutes since midnight.
+String formatMinuteOfDay(int minutesFromMidnight) {
+  final hour = (minutesFromMidnight ~/ 60) % 24;
+  final minute = minutesFromMidnight % 60;
+  return _timeOfDay.format(DateTime(2000, 1, 1, hour, minute));
+}
