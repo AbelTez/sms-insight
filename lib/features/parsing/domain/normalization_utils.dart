@@ -49,7 +49,22 @@ class NormalizationUtils {
   /// - `22/11/2026 15:10:02`
   /// - `22/11/2026 10:30`
   static DateTime? parseDateTime(String text) {
-    final cleaned = text.replaceAll(' at ', ' ').trim();
+    var cleaned = text.replaceAll(' at ', ' ').trim();
+
+    // Some banks write a 12-hour clock: "08/07/2026 at 05:31:40 PM". The
+    // meridiem is stripped here and applied after the digits are read,
+    // because every pattern below expects a 24-hour figure.
+    final meridiemPattern = RegExp(r'\b([AaPp])\.?[Mm]\.?\b');
+    final meridiem = meridiemPattern.firstMatch(cleaned)?.group(1)?.toUpperCase();
+    if (meridiem != null) {
+      cleaned = cleaned.replaceAll(meridiemPattern, '').trim();
+    }
+
+    int applyMeridiem(int hour) {
+      if (meridiem == null) return hour;
+      if (meridiem == 'A') return hour == 12 ? 0 : hour;
+      return hour == 12 ? 12 : hour + 12;
+    }
 
     // Try standard ISO first: YYYY-MM-DD HH:mm:ss
     final isoMatch = RegExp(
@@ -60,7 +75,9 @@ class NormalizationUtils {
       final year = int.parse(isoMatch.group(1)!);
       final month = int.parse(isoMatch.group(2)!);
       final day = int.parse(isoMatch.group(3)!);
-      final hour = isoMatch.group(4) != null ? int.parse(isoMatch.group(4)!) : 0;
+      final hour = applyMeridiem(
+        isoMatch.group(4) != null ? int.parse(isoMatch.group(4)!) : 0,
+      );
       final minute = isoMatch.group(5) != null ? int.parse(isoMatch.group(5)!) : 0;
       final second = isoMatch.group(6) != null ? int.parse(isoMatch.group(6)!) : 0;
       // Local, not UTC: providers write the time where the customer is, with
@@ -82,7 +99,9 @@ class NormalizationUtils {
       // A two-digit year is this century: these are transaction notices, not
       // historical records.
       final year = rawYear < 100 ? 2000 + rawYear : rawYear;
-      final hour = dmyMatch.group(4) != null ? int.parse(dmyMatch.group(4)!) : 0;
+      final hour = applyMeridiem(
+        dmyMatch.group(4) != null ? int.parse(dmyMatch.group(4)!) : 0,
+      );
       final minute = dmyMatch.group(5) != null ? int.parse(dmyMatch.group(5)!) : 0;
       final second = dmyMatch.group(6) != null ? int.parse(dmyMatch.group(6)!) : 0;
       return DateTime(year, month, day, hour, minute, second);

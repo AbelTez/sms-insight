@@ -29,6 +29,22 @@ void main() {
       expect(dmyDate, DateTime(2026, 11, 22, 10, 30, 0));
     });
 
+    test('reads a 12-hour clock, including noon and midnight', () {
+      expect(
+        NormalizationUtils.parseDateTime('08/07/2026 05:31:40 PM'),
+        DateTime(2026, 7, 8, 17, 31, 40),
+      );
+      // The two the hour arithmetic gets wrong if written carelessly.
+      expect(
+        NormalizationUtils.parseDateTime('08/07/2026 12:30:00 AM'),
+        DateTime(2026, 7, 8, 0, 30),
+      );
+      expect(
+        NormalizationUtils.parseDateTime('08/07/2026 12:30:00 PM'),
+        DateTime(2026, 7, 8, 12, 30),
+      );
+    });
+
     test('maskPhoneNumber keeps existing masking or masks middle digits', () {
       expect(NormalizationUtils.maskPhoneNumber('2519****1234'), '2519****1234');
       expect(NormalizationUtils.maskPhoneNumber('+2519****1234'), '+2519****1234');

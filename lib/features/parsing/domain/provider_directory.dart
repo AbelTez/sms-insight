@@ -69,6 +69,8 @@ abstract final class ProviderDirectory {
     // arrive from a different address the user adds it in settings, where
     // discovered senders are listed.
     ProviderType.boa: {'boa', 'abyssinia', 'bankofabyssinia', '8397'},
+    ProviderType.dashen: {'dashen', 'dashenbank', 'dashensc', '6333'},
+    ProviderType.enat: {'enat', 'enatbank'},
   };
 
   /// Wording that suggests a provider when no sender address is available.
@@ -83,6 +85,8 @@ abstract final class ProviderDirectory {
     ProviderType.telebirr: {'telebirr', 'e-money account'},
     ProviderType.ethioTelecom: {'ethio telecom', 'package balance', 'ethiotelecom'},
     ProviderType.boa: {'bank of abyssinia', 'bankofabyssinia.com', 'boa mobile banking'},
+    ProviderType.dashen: {'dashen bank', 'dashenbanksc.com', 'dashensuperapp'},
+    ProviderType.enat: {'man ende enat', 'enat bank'},
   };
 
   /// Strips punctuation, spacing and the Ethiopian country code so that

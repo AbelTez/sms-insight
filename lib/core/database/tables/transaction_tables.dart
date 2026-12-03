@@ -38,6 +38,10 @@ class Transactions extends Table {
   /// Kept masked exactly as the provider sent it; the app never unmasks.
   TextColumn get counterpartyPhone => text().nullable()();
 
+  /// Which of the user's own accounts moved, as the bank masked it. People
+  /// hold several accounts at one bank, and a balance belongs to one of them.
+  TextColumn get accountRef => text().nullable()();
+
   /// The balance the provider reported in this message. Not a live balance.
   IntColumn get reportedBalanceMinor => integer().nullable()();
 

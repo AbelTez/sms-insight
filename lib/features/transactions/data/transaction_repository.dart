@@ -166,6 +166,8 @@ String _providerLabel(ProviderType provider) {
     ProviderType.telebirr => 'Telebirr',
     ProviderType.ethioTelecom => 'Ethio Telecom',
     ProviderType.boa => 'Bank of Abyssinia',
+    ProviderType.dashen => 'Dashen Bank',
+    ProviderType.enat => 'Enat Bank',
     ProviderType.unknown => 'Unknown provider',
   };
 }

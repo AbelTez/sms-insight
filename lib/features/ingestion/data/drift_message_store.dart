@@ -86,6 +86,7 @@ class DriftMessageStore implements MessageStore {
             totalDebitMinor: Value(transaction.totalDebitMinor),
             counterpartyName: Value(transaction.counterpartyName),
             counterpartyPhone: Value(transaction.counterpartyPhone),
+            accountRef: Value(transaction.accountRef),
             reportedBalanceMinor: Value(transaction.reportedBalanceMinor),
             transactionAt: Value(transaction.transactionAt),
             reference: Value(transaction.reference),
@@ -183,6 +184,8 @@ class DriftMessageStore implements MessageStore {
       ProviderType.telebirr => 'Telebirr',
       ProviderType.ethioTelecom => 'Ethio Telecom',
       ProviderType.boa => 'Bank of Abyssinia',
+      ProviderType.dashen => 'Dashen Bank',
+      ProviderType.enat => 'Enat Bank',
       ProviderType.unknown => 'Unknown provider',
     };
   }

@@ -259,6 +259,75 @@ void main() {
     });
   });
 
+  group('Dashen Bank', () {
+    test('a credit on a 12-hour clock', () {
+      final result = parse(
+        'Dashen',
+        "Dear, SAMPLE Your Account '5138**011' has been credited with ETB "
+        '100.00 from Other Bank (CBE) on 08/07/2026 at 05:31:40 PM. your '
+        'current balance is ETB 100.00.\nDashen Bank - Always one step ahead!',
+      );
+
+      expect(result.provider, ProviderType.dashen);
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.incoming);
+      expect(tx.amountMinor, 10000);
+      expect(tx.reportedBalanceMinor, 10000);
+      expect(tx.accountRef, '5138**011');
+      // 05:31:40 PM is half past five in the evening, not in the morning.
+      expect(tx.transactionAt, DateTime(2026, 7, 8, 17, 31, 40));
+    });
+
+    test('the same event worded differently by another channel', () {
+      final result = parse(
+        'Dashen',
+        'Dear SAMPLE NAME, You have received ETB 1.00 from Sample Person on '
+        '2026-11-28 at 05:11:27 with transaction reference: 145WDTS26332012l. '
+        'Your current balance is ETB 102.59.\nDownload receipt: = '
+        'https://receipts.dashenbanksc.com/receipt/145WDTS26332012l.',
+      );
+
+      final tx = result.transaction!;
+      expect(tx.amountMinor, 100);
+      expect(tx.counterpartyName, 'Sample Person');
+      expect(tx.reference, '145WDTS26332012l');
+      expect(result.status, ParseStatus.parsed);
+    });
+
+    test('names the other party, including when it is another bank', () {
+      final result = parse(
+        'Dashen',
+        "Dear Customer, your account '5138**011' is credited with ETB 1.00 "
+        'from Sample Person Name on 28/11/2026 at 05:11:27 PM. Your current '
+        'balance is ETB 102.59.',
+      );
+
+      expect(result.transaction!.counterpartyName, 'Sample Person Name');
+      expect(result.transaction!.transactionAt, DateTime(2026, 11, 28, 17, 11, 27));
+    });
+  });
+
+  group('Enat Bank', () {
+    test('currency after the amount, and a timestamp with nothing before it', () {
+      final result = parse(
+        'Enat',
+        'Dear Customer, Your account 0021**27113001 has been credited with '
+        '7,500.00 ETB. Your current balance is 15,090.66 ETB. '
+        '2026-11-10  10:47:09 Man Ende Enat!',
+      );
+
+      expect(result.provider, ProviderType.enat);
+      final tx = result.transaction!;
+      expect(tx.transactionDirection, TransactionDirection.incoming);
+      // "7,500.00 ETB" rather than "ETB 7,500.00".
+      expect(tx.amountMinor, 750000);
+      expect(tx.reportedBalanceMinor, 1509066);
+      expect(tx.accountRef, '0021**27113001');
+      // Appended with no "on" introducing it.
+      expect(tx.transactionAt, DateTime(2026, 11, 10, 10, 47, 9));
+    });
+  });
+
   group('Telebirr', () {
     test('package purchase with a double-spaced reference', () {
       final result = parse(

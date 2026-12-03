@@ -44,6 +44,11 @@ class ParsedTransaction {
   final int? totalDebitMinor;
   final String? counterpartyName;
   final String? counterpartyPhone; // Masked phone number (e.g. +2519****1234)
+
+  /// Which of the user's own accounts this moved, as the bank masked it
+  /// ("5138**011"). People hold several accounts at one bank, so a balance
+  /// means little without knowing which account reported it.
+  final String? accountRef;
   final int? reportedBalanceMinor;
   final DateTime? transactionAt;
   final String? reference;
@@ -62,6 +67,7 @@ class ParsedTransaction {
     this.totalDebitMinor,
     this.counterpartyName,
     this.counterpartyPhone,
+    this.accountRef,
     this.reportedBalanceMinor,
     this.transactionAt,
     this.reference,
@@ -90,6 +96,7 @@ class ParsedTransaction {
     int? totalDebitMinor,
     String? counterpartyName,
     String? counterpartyPhone,
+    String? accountRef,
     int? reportedBalanceMinor,
     DateTime? transactionAt,
     String? reference,
@@ -108,6 +115,7 @@ class ParsedTransaction {
       totalDebitMinor: totalDebitMinor ?? this.totalDebitMinor,
       counterpartyName: counterpartyName ?? this.counterpartyName,
       counterpartyPhone: counterpartyPhone ?? this.counterpartyPhone,
+      accountRef: accountRef ?? this.accountRef,
       reportedBalanceMinor: reportedBalanceMinor ?? this.reportedBalanceMinor,
       transactionAt: transactionAt ?? this.transactionAt,
       reference: reference ?? this.reference,

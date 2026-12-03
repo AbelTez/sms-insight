@@ -3,6 +3,8 @@ import 'parser_result.dart';
 import 'parsers/boa/boa_parser.dart';
 import 'parsers/cbe/cbe_parser.dart';
 import 'parsers/cbe_birr/cbe_birr_parser.dart';
+import 'parsers/dashen/dashen_parser.dart';
+import 'parsers/enat/enat_parser.dart';
 import 'parsers/ethio_telecom/ethio_telecom_parser.dart';
 import 'parsers/telebirr/telebirr_parser.dart';
 import 'provider_directory.dart';
@@ -25,6 +27,8 @@ class ParserRegistry {
         CbeBirrParser(),
         EthioTelecomParser(),
         BoaParser(),
+        DashenParser(),
+        EnatParser(),
       ]);
     }
   }

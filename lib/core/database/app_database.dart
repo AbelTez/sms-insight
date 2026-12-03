@@ -51,7 +51,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.withExecutor(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -71,6 +71,11 @@ class AppDatabase extends _$AppDatabase {
       // installs, so nobody is opted into something they did not choose.
       if (from < 4) {
         await m.createTable(preferences);
+      }
+      // 5 records which account a transaction moved, so balances can be
+      // reported per account rather than as one figure per provider.
+      if (from < 5) {
+        await m.addColumn(transactions, transactions.accountRef);
       }
     },
     beforeOpen: (details) async {

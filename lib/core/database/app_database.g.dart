@@ -958,6 +958,17 @@ class $TransactionsTable extends Transactions
         type: DriftSqlType.string,
         requiredDuringInsert: false,
       );
+  static const VerificationMeta _accountRefMeta = const VerificationMeta(
+    'accountRef',
+  );
+  @override
+  late final GeneratedColumn<String> accountRef = GeneratedColumn<String>(
+    'account_ref',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _reportedBalanceMinorMeta =
       const VerificationMeta('reportedBalanceMinor');
   @override
@@ -1011,6 +1022,7 @@ class $TransactionsTable extends Transactions
     totalDebitMinor,
     counterpartyName,
     counterpartyPhone,
+    accountRef,
     reportedBalanceMinor,
     transactionAt,
     reference,
@@ -1106,6 +1118,12 @@ class $TransactionsTable extends Transactions
         ),
       );
     }
+    if (data.containsKey('account_ref')) {
+      context.handle(
+        _accountRefMeta,
+        accountRef.isAcceptableOrUnknown(data['account_ref']!, _accountRefMeta),
+      );
+    }
     if (data.containsKey('reported_balance_minor')) {
       context.handle(
         _reportedBalanceMinorMeta,
@@ -1182,6 +1200,10 @@ class $TransactionsTable extends Transactions
         DriftSqlType.string,
         data['${effectivePrefix}counterparty_phone'],
       ),
+      accountRef: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}account_ref'],
+      ),
       reportedBalanceMinor: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}reported_balance_minor'],
@@ -1242,6 +1264,10 @@ class Transaction extends DataClass implements Insertable<Transaction> {
   /// Kept masked exactly as the provider sent it; the app never unmasks.
   final String? counterpartyPhone;
 
+  /// Which of the user's own accounts moved, as the bank masked it. People
+  /// hold several accounts at one bank, and a balance belongs to one of them.
+  final String? accountRef;
+
   /// The balance the provider reported in this message. Not a live balance.
   final int? reportedBalanceMinor;
   final DateTime? transactionAt;
@@ -1260,6 +1286,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     this.totalDebitMinor,
     this.counterpartyName,
     this.counterpartyPhone,
+    this.accountRef,
     this.reportedBalanceMinor,
     this.transactionAt,
     this.reference,
@@ -1299,6 +1326,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     }
     if (!nullToAbsent || counterpartyPhone != null) {
       map['counterparty_phone'] = Variable<String>(counterpartyPhone);
+    }
+    if (!nullToAbsent || accountRef != null) {
+      map['account_ref'] = Variable<String>(accountRef);
     }
     if (!nullToAbsent || reportedBalanceMinor != null) {
       map['reported_balance_minor'] = Variable<int>(reportedBalanceMinor);
@@ -1345,6 +1375,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       counterpartyPhone: counterpartyPhone == null && nullToAbsent
           ? const Value.absent()
           : Value(counterpartyPhone),
+      accountRef: accountRef == null && nullToAbsent
+          ? const Value.absent()
+          : Value(accountRef),
       reportedBalanceMinor: reportedBalanceMinor == null && nullToAbsent
           ? const Value.absent()
           : Value(reportedBalanceMinor),
@@ -1382,6 +1415,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       counterpartyPhone: serializer.fromJson<String?>(
         json['counterpartyPhone'],
       ),
+      accountRef: serializer.fromJson<String?>(json['accountRef']),
       reportedBalanceMinor: serializer.fromJson<int?>(
         json['reportedBalanceMinor'],
       ),
@@ -1410,6 +1444,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       'totalDebitMinor': serializer.toJson<int?>(totalDebitMinor),
       'counterpartyName': serializer.toJson<String?>(counterpartyName),
       'counterpartyPhone': serializer.toJson<String?>(counterpartyPhone),
+      'accountRef': serializer.toJson<String?>(accountRef),
       'reportedBalanceMinor': serializer.toJson<int?>(reportedBalanceMinor),
       'transactionAt': serializer.toJson<DateTime?>(transactionAt),
       'reference': serializer.toJson<String?>(reference),
@@ -1430,6 +1465,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     Value<int?> totalDebitMinor = const Value.absent(),
     Value<String?> counterpartyName = const Value.absent(),
     Value<String?> counterpartyPhone = const Value.absent(),
+    Value<String?> accountRef = const Value.absent(),
     Value<int?> reportedBalanceMinor = const Value.absent(),
     Value<DateTime?> transactionAt = const Value.absent(),
     Value<String?> reference = const Value.absent(),
@@ -1455,6 +1491,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     counterpartyPhone: counterpartyPhone.present
         ? counterpartyPhone.value
         : this.counterpartyPhone,
+    accountRef: accountRef.present ? accountRef.value : this.accountRef,
     reportedBalanceMinor: reportedBalanceMinor.present
         ? reportedBalanceMinor.value
         : this.reportedBalanceMinor,
@@ -1490,6 +1527,9 @@ class Transaction extends DataClass implements Insertable<Transaction> {
       counterpartyPhone: data.counterpartyPhone.present
           ? data.counterpartyPhone.value
           : this.counterpartyPhone,
+      accountRef: data.accountRef.present
+          ? data.accountRef.value
+          : this.accountRef,
       reportedBalanceMinor: data.reportedBalanceMinor.present
           ? data.reportedBalanceMinor.value
           : this.reportedBalanceMinor,
@@ -1516,6 +1556,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           ..write('totalDebitMinor: $totalDebitMinor, ')
           ..write('counterpartyName: $counterpartyName, ')
           ..write('counterpartyPhone: $counterpartyPhone, ')
+          ..write('accountRef: $accountRef, ')
           ..write('reportedBalanceMinor: $reportedBalanceMinor, ')
           ..write('transactionAt: $transactionAt, ')
           ..write('reference: $reference, ')
@@ -1538,6 +1579,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
     totalDebitMinor,
     counterpartyName,
     counterpartyPhone,
+    accountRef,
     reportedBalanceMinor,
     transactionAt,
     reference,
@@ -1559,6 +1601,7 @@ class Transaction extends DataClass implements Insertable<Transaction> {
           other.totalDebitMinor == this.totalDebitMinor &&
           other.counterpartyName == this.counterpartyName &&
           other.counterpartyPhone == this.counterpartyPhone &&
+          other.accountRef == this.accountRef &&
           other.reportedBalanceMinor == this.reportedBalanceMinor &&
           other.transactionAt == this.transactionAt &&
           other.reference == this.reference &&
@@ -1578,6 +1621,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
   final Value<int?> totalDebitMinor;
   final Value<String?> counterpartyName;
   final Value<String?> counterpartyPhone;
+  final Value<String?> accountRef;
   final Value<int?> reportedBalanceMinor;
   final Value<DateTime?> transactionAt;
   final Value<String?> reference;
@@ -1596,6 +1640,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.totalDebitMinor = const Value.absent(),
     this.counterpartyName = const Value.absent(),
     this.counterpartyPhone = const Value.absent(),
+    this.accountRef = const Value.absent(),
     this.reportedBalanceMinor = const Value.absent(),
     this.transactionAt = const Value.absent(),
     this.reference = const Value.absent(),
@@ -1615,6 +1660,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     this.totalDebitMinor = const Value.absent(),
     this.counterpartyName = const Value.absent(),
     this.counterpartyPhone = const Value.absent(),
+    this.accountRef = const Value.absent(),
     this.reportedBalanceMinor = const Value.absent(),
     this.transactionAt = const Value.absent(),
     this.reference = const Value.absent(),
@@ -1639,6 +1685,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Expression<int>? totalDebitMinor,
     Expression<String>? counterpartyName,
     Expression<String>? counterpartyPhone,
+    Expression<String>? accountRef,
     Expression<int>? reportedBalanceMinor,
     Expression<int>? transactionAt,
     Expression<String>? reference,
@@ -1658,6 +1705,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       if (totalDebitMinor != null) 'total_debit_minor': totalDebitMinor,
       if (counterpartyName != null) 'counterparty_name': counterpartyName,
       if (counterpartyPhone != null) 'counterparty_phone': counterpartyPhone,
+      if (accountRef != null) 'account_ref': accountRef,
       if (reportedBalanceMinor != null)
         'reported_balance_minor': reportedBalanceMinor,
       if (transactionAt != null) 'transaction_at': transactionAt,
@@ -1680,6 +1728,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     Value<int?>? totalDebitMinor,
     Value<String?>? counterpartyName,
     Value<String?>? counterpartyPhone,
+    Value<String?>? accountRef,
     Value<int?>? reportedBalanceMinor,
     Value<DateTime?>? transactionAt,
     Value<String?>? reference,
@@ -1699,6 +1748,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
       totalDebitMinor: totalDebitMinor ?? this.totalDebitMinor,
       counterpartyName: counterpartyName ?? this.counterpartyName,
       counterpartyPhone: counterpartyPhone ?? this.counterpartyPhone,
+      accountRef: accountRef ?? this.accountRef,
       reportedBalanceMinor: reportedBalanceMinor ?? this.reportedBalanceMinor,
       transactionAt: transactionAt ?? this.transactionAt,
       reference: reference ?? this.reference,
@@ -1752,6 +1802,9 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
     if (counterpartyPhone.present) {
       map['counterparty_phone'] = Variable<String>(counterpartyPhone.value);
     }
+    if (accountRef.present) {
+      map['account_ref'] = Variable<String>(accountRef.value);
+    }
     if (reportedBalanceMinor.present) {
       map['reported_balance_minor'] = Variable<int>(reportedBalanceMinor.value);
     }
@@ -1789,6 +1842,7 @@ class TransactionsCompanion extends UpdateCompanion<Transaction> {
           ..write('totalDebitMinor: $totalDebitMinor, ')
           ..write('counterpartyName: $counterpartyName, ')
           ..write('counterpartyPhone: $counterpartyPhone, ')
+          ..write('accountRef: $accountRef, ')
           ..write('reportedBalanceMinor: $reportedBalanceMinor, ')
           ..write('transactionAt: $transactionAt, ')
           ..write('reference: $reference, ')
@@ -6124,6 +6178,7 @@ typedef $$TransactionsTableCreateCompanionBuilder =
       Value<int?> totalDebitMinor,
       Value<String?> counterpartyName,
       Value<String?> counterpartyPhone,
+      Value<String?> accountRef,
       Value<int?> reportedBalanceMinor,
       Value<DateTime?> transactionAt,
       Value<String?> reference,
@@ -6144,6 +6199,7 @@ typedef $$TransactionsTableUpdateCompanionBuilder =
       Value<int?> totalDebitMinor,
       Value<String?> counterpartyName,
       Value<String?> counterpartyPhone,
+      Value<String?> accountRef,
       Value<int?> reportedBalanceMinor,
       Value<DateTime?> transactionAt,
       Value<String?> reference,
@@ -6240,6 +6296,11 @@ class $$TransactionsTableFilterComposer
 
   ColumnFilters<String> get counterpartyPhone => $composableBuilder(
     column: $table.counterpartyPhone,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -6353,6 +6414,11 @@ class $$TransactionsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get reportedBalanceMinor => $composableBuilder(
     column: $table.reportedBalanceMinor,
     builder: (column) => ColumnOrderings(column),
@@ -6452,6 +6518,11 @@ class $$TransactionsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get accountRef => $composableBuilder(
+    column: $table.accountRef,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get reportedBalanceMinor => $composableBuilder(
     column: $table.reportedBalanceMinor,
     builder: (column) => column,
@@ -6534,6 +6605,7 @@ class $$TransactionsTableTableManager
                 Value<int?> totalDebitMinor = const Value.absent(),
                 Value<String?> counterpartyName = const Value.absent(),
                 Value<String?> counterpartyPhone = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
                 Value<int?> reportedBalanceMinor = const Value.absent(),
                 Value<DateTime?> transactionAt = const Value.absent(),
                 Value<String?> reference = const Value.absent(),
@@ -6552,6 +6624,7 @@ class $$TransactionsTableTableManager
                 totalDebitMinor: totalDebitMinor,
                 counterpartyName: counterpartyName,
                 counterpartyPhone: counterpartyPhone,
+                accountRef: accountRef,
                 reportedBalanceMinor: reportedBalanceMinor,
                 transactionAt: transactionAt,
                 reference: reference,
@@ -6572,6 +6645,7 @@ class $$TransactionsTableTableManager
                 Value<int?> totalDebitMinor = const Value.absent(),
                 Value<String?> counterpartyName = const Value.absent(),
                 Value<String?> counterpartyPhone = const Value.absent(),
+                Value<String?> accountRef = const Value.absent(),
                 Value<int?> reportedBalanceMinor = const Value.absent(),
                 Value<DateTime?> transactionAt = const Value.absent(),
                 Value<String?> reference = const Value.absent(),
@@ -6590,6 +6664,7 @@ class $$TransactionsTableTableManager
                 totalDebitMinor: totalDebitMinor,
                 counterpartyName: counterpartyName,
                 counterpartyPhone: counterpartyPhone,
+                accountRef: accountRef,
                 reportedBalanceMinor: reportedBalanceMinor,
                 transactionAt: transactionAt,
                 reference: reference,

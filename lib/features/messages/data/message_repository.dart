@@ -42,6 +42,8 @@ class MessageRepository {
         ProviderType.telebirr => 'Telebirr',
         ProviderType.ethioTelecom => 'Ethio Telecom',
         ProviderType.boa => 'Bank of Abyssinia',
+        ProviderType.dashen => 'Dashen Bank',
+        ProviderType.enat => 'Enat Bank',
         ProviderType.unknown => 'Unknown',
       },
       state: switch (message.processingStatus) {

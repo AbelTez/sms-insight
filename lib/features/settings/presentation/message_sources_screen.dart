@@ -96,6 +96,8 @@ class MessageSourcesScreen extends ConsumerWidget {
             ProviderType.telebirr,
             ProviderType.ethioTelecom,
             ProviderType.boa,
+            ProviderType.dashen,
+            ProviderType.enat,
           ])
             SimpleDialogOption(
               onPressed: () => Navigator.of(context).pop(option),
@@ -212,6 +214,8 @@ class _AddSourceDialogState extends State<_AddSourceDialog> {
                   ProviderType.telebirr,
                   ProviderType.ethioTelecom,
                   ProviderType.boa,
+                  ProviderType.dashen,
+                  ProviderType.enat,
                 ])
                   RadioListTile<ProviderType>(
                     value: option,
@@ -430,6 +434,8 @@ String _providerLabel(ProviderType provider) {
     ProviderType.telebirr => 'Telebirr',
     ProviderType.ethioTelecom => 'Ethio Telecom',
     ProviderType.boa => 'Bank of Abyssinia',
+    ProviderType.dashen => 'Dashen Bank',
+    ProviderType.enat => 'Enat Bank',
     ProviderType.unknown => 'Unknown',
   };
 }
