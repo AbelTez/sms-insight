@@ -1,0 +1,171 @@
+import 'package:drift/drift.dart' as drift;
+
+import '../../../core/database/app_database.dart';
+import '../../parsing/domain/parser_result.dart';
+import '../../transactions/domain/transaction_model.dart';
+import '../domain/monthly_insights.dart';
+
+/// Summarises a month of recorded transactions.
+class InsightsRepository {
+  InsightsRepository(this._db);
+
+  final AppDatabase _db;
+
+  /// Recomputed whenever the underlying data changes, so the screen does not
+  /// drift out of date while it is open.
+  Stream<MonthlyInsights> watchMonth(DateTime month) {
+    final start = DateTime(month.year, month.month);
+    final end = DateTime(month.year, month.month + 1);
+    final previousStart = DateTime(month.year, month.month - 1);
+
+    final query = _db.select(_db.transactions).join([
+      drift.innerJoin(
+        _db.messages,
+        _db.messages.id.equalsExp(_db.transactions.messageId),
+      ),
+    ]);
+
+    return query.watch().map((rows) {
+      final inMonth = <_Movement>[];
+      var previousSent = 0.0;
+      var previousReceived = 0.0;
+      var sawPrevious = false;
+
+      for (final row in rows) {
+        final transaction = row.readTable(_db.transactions);
+        final message = row.readTable(_db.messages);
+        // The same fallback the lists use, so a transaction appears in the
+        // month the user sees it dated.
+        final at = (transaction.transactionAt ?? message.receivedAt).toLocal();
+
+        final movement = _Movement(
+          at: at,
+          amount: transaction.amountMinor / 100,
+          isIncoming:
+              transaction.transactionType == TransactionDirection.incoming,
+          counterparty: transaction.counterpartyName,
+          provider: transaction.provider,
+        );
+
+        if (!at.isBefore(start) && at.isBefore(end)) {
+          inMonth.add(movement);
+        } else if (!at.isBefore(previousStart) && at.isBefore(start)) {
+          sawPrevious = true;
+          if (movement.isIncoming) {
+            previousReceived += movement.amount;
+          } else {
+            previousSent += movement.amount;
+          }
+        }
+      }
+
+      return _summarise(
+        month: start,
+        movements: inMonth,
+        previousSent: sawPrevious ? previousSent : null,
+        previousReceived: sawPrevious ? previousReceived : null,
+      );
+    });
+  }
+
+  static MonthlyInsights _summarise({
+    required DateTime month,
+    required List<_Movement> movements,
+    required double? previousSent,
+    required double? previousReceived,
+  }) {
+    var received = 0.0;
+    var sent = 0.0;
+    final byCounterparty = <String, CounterpartyTotal>{};
+    final byProvider = <ProviderType, ProviderTotal>{};
+    _Movement? largest;
+
+    for (final movement in movements) {
+      if (movement.isIncoming) {
+        received += movement.amount;
+      } else {
+        sent += movement.amount;
+      }
+
+      if (largest == null || movement.amount > largest.amount) {
+        largest = movement;
+      }
+
+      // Unnamed counterparties are left out rather than lumped together:
+      // "Unknown" topping the list would say nothing useful.
+      final name = movement.counterparty;
+      if (name != null && name.isNotEmpty) {
+        final existing = byCounterparty[name];
+        byCounterparty[name] = CounterpartyTotal(
+          name: name,
+          sent: (existing?.sent ?? 0) + (movement.isIncoming ? 0 : movement.amount),
+          received:
+              (existing?.received ?? 0) + (movement.isIncoming ? movement.amount : 0),
+          count: (existing?.count ?? 0) + 1,
+        );
+      }
+
+      final provider = byProvider[movement.provider];
+      byProvider[movement.provider] = ProviderTotal(
+        provider: _providerLabel(movement.provider),
+        sent: (provider?.sent ?? 0) + (movement.isIncoming ? 0 : movement.amount),
+        received:
+            (provider?.received ?? 0) + (movement.isIncoming ? movement.amount : 0),
+        count: (provider?.count ?? 0) + 1,
+      );
+    }
+
+    final counterparties = byCounterparty.values.toList()
+      ..sort((a, b) => b.total.compareTo(a.total));
+    final providers = byProvider.values.toList()
+      ..sort((a, b) => (b.sent + b.received).compareTo(a.sent + a.received));
+
+    return MonthlyInsights(
+      month: month,
+      received: received,
+      sent: sent,
+      transactionCount: movements.length,
+      counterparties: counterparties,
+      providers: providers,
+      largest: largest == null
+          ? null
+          : CounterpartyTotal(
+              name: largest.counterparty ?? 'Unknown counterparty',
+              sent: largest.isIncoming ? 0 : largest.amount,
+              received: largest.isIncoming ? largest.amount : 0,
+              count: 1,
+            ),
+      previousSent: previousSent,
+      previousReceived: previousReceived,
+    );
+  }
+
+  static String _providerLabel(ProviderType provider) {
+    return switch (provider) {
+      ProviderType.cbe => 'CBE',
+      ProviderType.cbeBirr => 'CBE Birr',
+      ProviderType.telebirr => 'Telebirr',
+      ProviderType.ethioTelecom => 'Ethio Telecom',
+      ProviderType.boa => 'Bank of Abyssinia',
+      ProviderType.dashen => 'Dashen Bank',
+      ProviderType.enat => 'Enat Bank',
+      ProviderType.unknown => 'Unknown provider',
+    };
+  }
+}
+
+class _Movement {
+  const _Movement({
+    required this.at,
+    required this.amount,
+    required this.isIncoming,
+    required this.counterparty,
+    required this.provider,
+  });
+
+  final DateTime at;
+  final double amount;
+  final bool isIncoming;
+  final String? counterparty;
+  final ProviderType provider;
+}

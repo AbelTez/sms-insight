@@ -282,6 +282,21 @@ void main() {
       expect(find.text('All data stays on this phone'), findsOneWidget);
     });
 
+    testWidgets('opens the monthly insights', (tester) async {
+      await seed();
+      await pumpApp(tester);
+
+      await tester.tap(find.text('Where your money went'));
+      await pumpFrames(tester);
+
+      // Asserts only that the screen opened. What it computes is covered by
+      // the insights tests, and asserting figures here would tie this test
+      // to whichever month it happens to run in.
+      expect(find.text('Insights'), findsOneWidget);
+      expect(find.text('Where your money went'), findsWidgets);
+      expect(find.byTooltip('Previous month'), findsOneWidget);
+    });
+
     testWidgets('opens a transaction and comes back', (tester) async {
       await seed();
       await pumpApp(tester);

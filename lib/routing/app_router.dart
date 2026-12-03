@@ -7,6 +7,7 @@ import '../core/state/app_providers.dart';
 import '../features/alerts/presentation/alerts_screen.dart';
 import '../features/dashboard/presentation/home_screen.dart';
 import '../features/ingestion/presentation/import_screen.dart';
+import '../features/insights/presentation/insights_screen.dart';
 import '../features/messages/presentation/messages_screen.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/packages/presentation/models/resource_view.dart';
@@ -32,6 +33,7 @@ abstract final class Routes {
   static const resourceDetail = '/packages/detail';
   static const alerts = '/alerts';
   static const settings = '/settings';
+  static const insights = '/insights';
   static const messages = '/messages';
   static const messageSources = '/settings/sources';
   static const import = '/import';
@@ -95,6 +97,7 @@ GoRouter createRouter(WidgetRef ref) {
                   onSeeAllTransactions: () => context.go(Routes.transactions),
                   onSeeAllPackages: () => context.go(Routes.packages),
                   onSeeAlerts: () => context.go(Routes.alerts),
+                  onOpenInsights: () => context.push(Routes.insights),
                   onImport: () => context.push(Routes.import),
                   onOpenMessages: () => context.push(Routes.messages),
                 ),
@@ -163,6 +166,12 @@ GoRouter createRouter(WidgetRef ref) {
               onBack: () => context.pop(),
             ),
           ),
+        ),
+      ),
+      GoRoute(
+        path: Routes.insights,
+        builder: (context, state) => Scaffold(
+          body: SafeArea(child: InsightsScreen(onBack: () => context.pop())),
         ),
       ),
       GoRoute(

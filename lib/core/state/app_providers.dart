@@ -7,6 +7,8 @@ import '../../features/ingestion/data/method_channel_sms_gateway.dart';
 import '../../features/ingestion/domain/drain_staged_messages_use_case.dart';
 import '../../features/ingestion/domain/ingest_message_use_case.dart';
 import '../../features/ingestion/domain/sms_gateway.dart';
+import '../../features/insights/data/insights_repository.dart';
+import '../../features/insights/domain/monthly_insights.dart';
 import '../../features/messages/data/message_repository.dart';
 import '../../features/notifications/data/local_notification_service.dart';
 import '../../features/notifications/data/preferences_repository.dart';
@@ -159,6 +161,16 @@ final transactionsProvider =
       return ref
           .watch(transactionRepositoryProvider)
           .watchTransactions(kind: query.kind, search: query.search);
+    });
+
+final insightsRepositoryProvider = Provider<InsightsRepository>(
+  (ref) => InsightsRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// A month's spending, keyed by the first of that month.
+final monthlyInsightsProvider =
+    StreamProvider.family<MonthlyInsights, DateTime>((ref, month) {
+      return ref.watch(insightsRepositoryProvider).watchMonth(month);
     });
 
 /// Every account's latest reported balance.

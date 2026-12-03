@@ -32,6 +32,7 @@ class HomeScreen extends ConsumerStatefulWidget {
     required this.onSeeAllTransactions,
     required this.onSeeAllPackages,
     required this.onSeeAlerts,
+    required this.onOpenInsights,
     required this.onImport,
     required this.onOpenMessages,
   });
@@ -41,6 +42,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   final VoidCallback onSeeAllTransactions;
   final VoidCallback onSeeAllPackages;
   final VoidCallback onSeeAlerts;
+  final VoidCallback onOpenInsights;
   final VoidCallback onImport;
   final VoidCallback onOpenMessages;
 
@@ -160,6 +162,24 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ),
         ],
+        SectionTitle(
+          title: 'This month',
+          actionLabel: 'See insights',
+          onAction: widget.onOpenInsights,
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
+          child: OutlineAction(
+            icon: AppIcons.money,
+            label: 'Where your money went',
+            onPressed: widget.onOpenInsights,
+            trailing: Icon(
+              AppIcons.forward,
+              size: 18,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ),
         SectionTitle(
           title: 'Packages',
           actionLabel: 'All packages',
