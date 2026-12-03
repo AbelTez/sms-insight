@@ -243,8 +243,15 @@ void main() {
   
       expect(find.text('Abebe Kebede'), findsWidgets);
       expect(find.textContaining('+4,500.00'), findsWidgets);
-      // The reported figure is labelled as what it is.
-      expect(find.text('From latest SMS, not a live balance'), findsOneWidget);
+
+      // Balances are listed per account, and still labelled as SMS figures
+      // rather than live ones.
+      expect(find.text('Balances'), findsOneWidget);
+      expect(find.text('Telebirr'), findsWidgets);
+      expect(
+        find.textContaining('not a live balance'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('unread alerts are counted on the Alerts destination', (tester) async {
