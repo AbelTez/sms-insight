@@ -36,6 +36,7 @@ abstract final class AppIcons {
 
   // Actions and settings
   static const search = Icons.search_rounded;
+  static const filter = Icons.tune_rounded;
   static const add = Icons.add_rounded;
   static const paste = Icons.content_paste_rounded;
   static const sourceMessage = Icons.description_outlined;

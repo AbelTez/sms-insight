@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' as drift;
 
 import '../../../core/database/app_database.dart';
+import '../../../core/state/app_providers.dart';
 import '../../parsing/domain/parser_result.dart';
 import '../domain/transaction_model.dart';
 import '../presentation/models/transaction_view.dart';
@@ -25,37 +26,69 @@ class TransactionRepository {
 
   /// Newest first, with the message body attached so the detail screen can
   /// show the original wording without a second query.
-  Stream<TransactionPage> watchTransactions({TxKind? kind, String? search}) {
-    final query = _db.select(_db.transactions).join([
+  Stream<TransactionPage> watchTransactions([
+    TransactionQuery query = const TransactionQuery(),
+  ]) {
+    final select = _db.select(_db.transactions).join([
       drift.innerJoin(
         _db.messages,
         _db.messages.id.equalsExp(_db.transactions.messageId),
       ),
     ]);
 
+    final kind = query.kind;
     if (kind != null) {
-      final directions = _directionsFor(kind);
-      query.where(_db.transactions.transactionType.isInValues(directions));
+      select.where(_db.transactions.transactionType.isInValues(_directionsFor(kind)));
     }
 
-    final term = search?.trim();
-    if (term != null && term.isNotEmpty) {
+    final provider = query.provider;
+    if (provider != null) {
+      select.where(_db.transactions.provider.equalsValue(provider));
+    }
+
+    final term = query.search.trim();
+    if (term.isNotEmpty) {
       final pattern = '%${term.toLowerCase()}%';
-      query.where(
+      select.where(
         _db.transactions.counterpartyName.lower().like(pattern) |
             _db.transactions.reference.lower().like(pattern),
       );
     }
 
-    // Ordered by the same value the row displays: the stated time where
-    // there is one, otherwise when the message arrived.
-    //
-    // Sorting on the stated time alone looked right and was not. SQLite
-    // treats NULL as smaller than anything, so descending order sent every
-    // transaction whose template states no date to the bottom of the list —
-    // which is most CBE and Abyssinia messages. A transfer from an hour ago
-    // sat below one from last month while displaying today's date.
-    query.orderBy([
+    // Filtered on the same expression the list orders and displays by, so a
+    // transaction cannot be shown with a date that falls outside the range
+    // that was asked for.
+    final from = query.from;
+    if (from != null) {
+      select.where(
+        _occurredAtExpression.isBiggerOrEqualValue(
+          from.toUtc().millisecondsSinceEpoch,
+        ),
+      );
+    }
+    final to = query.to;
+    if (to != null) {
+      select.where(
+        _occurredAtExpression.isSmallerOrEqualValue(
+          to.toUtc().millisecondsSinceEpoch,
+        ),
+      );
+    }
+
+    final minAmount = query.minAmount;
+    if (minAmount != null) {
+      select.where(
+        _db.transactions.amountMinor.isBiggerOrEqualValue((minAmount * 100).round()),
+      );
+    }
+    final maxAmount = query.maxAmount;
+    if (maxAmount != null) {
+      select.where(
+        _db.transactions.amountMinor.isSmallerOrEqualValue((maxAmount * 100).round()),
+      );
+    }
+
+    select.orderBy([
       drift.OrderingTerm.desc(_occurredAtExpression),
       // Tiebreak on arrival: providers batch messages with identical stated
       // times, and without this their order is whatever SQLite happens to
@@ -63,7 +96,7 @@ class TransactionRepository {
       drift.OrderingTerm.desc(_db.messages.receivedAt),
     ]);
 
-    return query.watch().map((rows) {
+    return select.watch().map((rows) {
       final views = <TransactionView>[];
       var unclassified = 0;
 

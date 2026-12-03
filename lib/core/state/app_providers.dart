@@ -25,6 +25,7 @@ import '../../features/settings/data/data_management_repository.dart';
 import '../../features/settings/data/trusted_sender_repository.dart';
 import '../../features/transactions/data/transaction_repository.dart';
 import '../../features/transactions/presentation/models/transaction_view.dart';
+import '../../features/parsing/domain/parser_result.dart';
 import '../../features/security/data/app_lock_repository.dart';
 import '../database/app_database.dart';
 
@@ -159,26 +160,88 @@ final ingestionCapabilityProvider = FutureProvider<IngestionCapability>(
 );
 
 /// What the transactions list is currently asking for.
+///
+/// A value type because it keys the provider family: two identical queries
+/// must share one stream rather than opening a second.
 class TransactionQuery {
-  const TransactionQuery({this.kind, this.search = ''});
+  const TransactionQuery({
+    this.kind,
+    this.search = '',
+    this.provider,
+    this.from,
+    this.to,
+    this.minAmount,
+    this.maxAmount,
+  });
 
   /// Null means every type.
   final TxKind? kind;
   final String search;
 
-  @override
-  bool operator ==(Object other) =>
-      other is TransactionQuery && other.kind == kind && other.search == search;
+  /// Null means every provider.
+  final ProviderType? provider;
+
+  /// Inclusive bounds on when the transaction happened.
+  final DateTime? from;
+  final DateTime? to;
+
+  /// Inclusive bounds on the amount, in whole currency units.
+  final double? minAmount;
+  final double? maxAmount;
+
+  /// How many filters are narrowing the list, for the UI to show at a glance.
+  int get activeCount => [
+    kind,
+    provider,
+    from ?? to,
+    minAmount ?? maxAmount,
+  ].where((value) => value != null).length;
+
+  bool get isUnfiltered => activeCount == 0 && search.trim().isEmpty;
+
+  TransactionQuery copyWith({
+    TxKind? kind,
+    String? search,
+    ProviderType? provider,
+    DateTime? from,
+    DateTime? to,
+    double? minAmount,
+    double? maxAmount,
+    bool clearKind = false,
+    bool clearProvider = false,
+    bool clearDates = false,
+    bool clearAmounts = false,
+  }) {
+    return TransactionQuery(
+      kind: clearKind ? null : (kind ?? this.kind),
+      search: search ?? this.search,
+      provider: clearProvider ? null : (provider ?? this.provider),
+      from: clearDates ? null : (from ?? this.from),
+      to: clearDates ? null : (to ?? this.to),
+      minAmount: clearAmounts ? null : (minAmount ?? this.minAmount),
+      maxAmount: clearAmounts ? null : (maxAmount ?? this.maxAmount),
+    );
+  }
 
   @override
-  int get hashCode => Object.hash(kind, search);
+  bool operator ==(Object other) =>
+      other is TransactionQuery &&
+      other.kind == kind &&
+      other.search == search &&
+      other.provider == provider &&
+      other.from == from &&
+      other.to == to &&
+      other.minAmount == minAmount &&
+      other.maxAmount == maxAmount;
+
+  @override
+  int get hashCode =>
+      Object.hash(kind, search, provider, from, to, minAmount, maxAmount);
 }
 
 final transactionsProvider =
     StreamProvider.family<TransactionPage, TransactionQuery>((ref, query) {
-      return ref
-          .watch(transactionRepositoryProvider)
-          .watchTransactions(kind: query.kind, search: query.search);
+      return ref.watch(transactionRepositoryProvider).watchTransactions(query);
     });
 
 final insightsRepositoryProvider = Provider<InsightsRepository>(

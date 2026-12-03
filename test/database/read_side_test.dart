@@ -1,6 +1,7 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sms_insight/core/database/app_database.dart';
+import 'package:sms_insight/core/state/app_providers.dart';
 import 'package:sms_insight/features/alerts/data/alert_repository.dart';
 import 'package:sms_insight/features/alerts/presentation/models/alert_view.dart';
 import 'package:sms_insight/features/ingestion/data/drift_message_store.dart';
@@ -113,10 +114,10 @@ void main() {
       await receive('127', received4500);
       await receive('127', sent1200);
 
-      final sent = await transactions.watchTransactions(kind: TxKind.sent).first;
+      final sent = await transactions.watchTransactions(const TransactionQuery(kind: TxKind.sent)).first;
       expect(sent.transactions.single.amount, 1200.0);
 
-      final payments = await transactions.watchTransactions(kind: TxKind.payment).first;
+      final payments = await transactions.watchTransactions(const TransactionQuery(kind: TxKind.payment)).first;
       expect(payments.transactions, isEmpty);
     });
 
@@ -124,13 +125,13 @@ void main() {
       await receive('127', received4500);
       await receive('CBE', cbePayment);
 
-      final byName = await transactions.watchTransactions(search: 'shoa').first;
+      final byName = await transactions.watchTransactions(const TransactionQuery(search: 'shoa')).first;
       expect(byName.transactions.single.counterparty, 'Shoa Supermarket');
 
-      final byRef = await transactions.watchTransactions(search: 'ckn7h2').first;
+      final byRef = await transactions.watchTransactions(const TransactionQuery(search: 'ckn7h2')).first;
       expect(byRef.transactions.single.reference, 'CKN7H2LQ9P');
 
-      final nothing = await transactions.watchTransactions(search: 'zzz').first;
+      final nothing = await transactions.watchTransactions(const TransactionQuery(search: 'zzz')).first;
       expect(nothing.transactions, isEmpty);
     });
 
