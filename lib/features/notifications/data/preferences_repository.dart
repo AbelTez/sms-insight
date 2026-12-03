@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart' as drift;
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../../../core/database/app_database.dart';
 import '../domain/notification_preferences.dart';
@@ -18,6 +19,25 @@ class PreferencesRepository {
   Future<NotificationPreferences> read() async {
     final row = await (_db.select(_db.preferences)..limit(1)).getSingleOrNull();
     return _toDomain(row);
+  }
+
+  /// Whether the app follows the system, or is pinned light or dark.
+  Stream<ThemeMode> watchThemeMode() {
+    return (_db.select(_db.preferences)..limit(1))
+        .watchSingleOrNull()
+        .map((row) => _toThemeMode(row?.themeMode));
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) {
+    return _write(PreferencesCompanion(themeMode: drift.Value(mode.name)));
+  }
+
+  static ThemeMode _toThemeMode(String? stored) {
+    return switch (stored) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
   }
 
   /// The newest alert already announced.

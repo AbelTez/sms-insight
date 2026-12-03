@@ -5,11 +5,12 @@ import 'app_colors.dart';
 import 'app_tokens.dart';
 import 'app_typography.dart';
 
-/// The application theme.
+/// The application themes.
 ///
-/// Light only, deliberately: the reference design's dark palette is incomplete
-/// (it drops the success/warning/ink tokens and inverts the brand colour), so
-/// shipping it as-is would break every semantic signal in the UI.
+/// The dark palette is derived rather than taken from the reference design,
+/// whose dark block dropped the success, warning and ink tokens and inverted
+/// the brand colour. Shipping that would have left every semantic signal in
+/// the app meaningless on a dark ground.
 abstract final class AppTheme {
   const AppTheme._();
 
@@ -45,38 +46,88 @@ abstract final class AppTheme {
     onInverseSurface: AppColors.inkForeground,
   );
 
-  static ThemeData light() {
-    final textTheme = buildTextTheme();
+  static const ColorScheme _darkScheme = ColorScheme(
+    brightness: Brightness.dark,
+    primary: AppColorsDark.primary,
+    onPrimary: AppColorsDark.primaryForeground,
+    primaryContainer: AppColorsDark.secondary,
+    onPrimaryContainer: AppColorsDark.secondaryForeground,
+    secondary: AppColorsDark.secondary,
+    onSecondary: AppColorsDark.secondaryForeground,
+    secondaryContainer: AppColorsDark.secondary,
+    onSecondaryContainer: AppColorsDark.secondaryForeground,
+    tertiary: AppColorsDark.accent,
+    onTertiary: AppColorsDark.accentForeground,
+    error: AppColorsDark.destructive,
+    onError: AppColorsDark.destructiveForeground,
+    errorContainer: AppColorsDark.dangerSoft,
+    onErrorContainer: AppColorsDark.destructive,
+    surface: AppColorsDark.card,
+    onSurface: AppColorsDark.foreground,
+    surfaceContainerLowest: AppColorsDark.background,
+    surfaceContainerLow: AppColorsDark.background,
+    surfaceContainer: AppColorsDark.muted,
+    surfaceContainerHigh: AppColorsDark.muted,
+    surfaceContainerHighest: AppColorsDark.muted,
+    onSurfaceVariant: AppColorsDark.mutedForeground,
+    outline: AppColorsDark.border,
+    outlineVariant: AppColorsDark.border,
+    shadow: AppColorsDark.shadowBase,
+    scrim: AppColorsDark.shadowBase,
+    inverseSurface: AppColorsDark.foreground,
+    onInverseSurface: AppColorsDark.background,
+  );
+
+  static ThemeData dark() => _build(
+    scheme: _darkScheme,
+    tokens: AppTokens.dark,
+    background: AppColorsDark.background,
+    overlayStyle: SystemUiOverlayStyle.light,
+  );
+
+  static ThemeData light() => _build(
+    scheme: _scheme,
+    tokens: AppTokens.light,
+    background: AppColors.background,
+    overlayStyle: SystemUiOverlayStyle.dark,
+  );
+
+  static ThemeData _build({
+    required ColorScheme scheme,
+    required AppTokens tokens,
+    required Color background,
+    required SystemUiOverlayStyle overlayStyle,
+  }) {
+    final textTheme = buildTextTheme(
+      onSurface: scheme.onSurface,
+      muted: scheme.onSurfaceVariant,
+    );
     return ThemeData(
       useMaterial3: true,
-      colorScheme: _scheme,
-      scaffoldBackgroundColor: AppColors.background,
-      canvasColor: AppColors.background,
+      colorScheme: scheme,
+      scaffoldBackgroundColor: background,
+      canvasColor: background,
       fontFamily: AppFonts.sans,
       textTheme: textTheme,
-      extensions: const [AppTokens.light],
+      extensions: [tokens],
       splashFactory: InkSparkle.splashFactory,
-      dividerTheme: const DividerThemeData(
-        color: AppColors.border,
-        thickness: 1,
-        space: 1,
-      ),
-      iconTheme: const IconThemeData(color: AppColors.foreground, size: 20),
+      dividerTheme: DividerThemeData(color: tokens.border, thickness: 1, space: 1),
+      iconTheme: IconThemeData(color: scheme.onSurface, size: 20),
       appBarTheme: AppBarTheme(
-        backgroundColor: AppColors.background,
+        backgroundColor: background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: AppText.display(24, color: AppColors.foreground),
-        systemOverlayStyle: SystemUiOverlayStyle.dark,
+        titleTextStyle: AppText.display(24, color: scheme.onSurface),
+        systemOverlayStyle: overlayStyle,
       ),
-      textSelectionTheme: const TextSelectionThemeData(
-        cursorColor: AppColors.primary,
-        selectionColor: AppColors.secondary,
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: scheme.primary,
+        selectionColor: scheme.secondary,
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: AppColors.ink,
-        contentTextStyle: AppText.sm.copyWith(color: AppColors.inkForeground),
+        backgroundColor: tokens.ink,
+        contentTextStyle: AppText.sm.copyWith(color: tokens.inkForeground),
         behavior: SnackBarBehavior.floating,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.tile),
       ),

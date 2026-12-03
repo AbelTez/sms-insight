@@ -51,7 +51,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.withExecutor(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -83,6 +83,11 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(preferences, preferences.pinHash);
         await m.addColumn(preferences, preferences.pinSalt);
         await m.addColumn(preferences, preferences.lockAfterMinutes);
+      }
+      // 7 remembers a light or dark preference. Existing installs follow the
+      // system, which is what they were effectively doing.
+      if (from < 7) {
+        await m.addColumn(preferences, preferences.themeMode);
       }
     },
     beforeOpen: (details) async {

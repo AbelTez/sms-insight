@@ -61,8 +61,8 @@ abstract final class AppText {
   static const TextStyle micro = TextStyle(fontSize: 10, height: 1.3);
 }
 
-TextTheme buildTextTheme() {
-  const onSurface = AppColors.foreground;
+TextTheme buildTextTheme({Color onSurface = AppColors.foreground, Color? muted}) {
+  final mutedColour = muted ?? AppColors.mutedForeground;
   return TextTheme(
     displayLarge: AppText.display(36, color: onSurface),
     displayMedium: AppText.display(30, height: 1.25, color: onSurface),
@@ -74,9 +74,9 @@ TextTheme buildTextTheme() {
     titleSmall: AppText.xs.copyWith(fontWeight: FontWeight.w700, color: onSurface),
     bodyLarge: AppText.base.copyWith(color: onSurface),
     bodyMedium: AppText.sm.copyWith(color: onSurface),
-    bodySmall: AppText.xs.copyWith(color: AppColors.mutedForeground),
+    bodySmall: AppText.xs.copyWith(color: mutedColour),
     labelLarge: AppText.sm.copyWith(fontWeight: FontWeight.w600, color: onSurface),
     labelMedium: AppText.xs.copyWith(fontWeight: FontWeight.w600, color: onSurface),
-    labelSmall: AppText.xxs.copyWith(fontWeight: FontWeight.w600, color: AppColors.mutedForeground),
+    labelSmall: AppText.xxs.copyWith(fontWeight: FontWeight.w600, color: mutedColour),
   ).apply(fontFamily: AppFonts.sans);
 }

@@ -65,6 +65,28 @@ class AppTokens extends ThemeExtension<AppTokens> {
     border: AppColors.border,
   );
 
+  static const dark = AppTokens(
+    success: AppColorsDark.success,
+    successSoft: AppColorsDark.successSoft,
+    danger: AppColorsDark.destructive,
+    dangerSoft: AppColorsDark.dangerSoft,
+    warning: AppColorsDark.warning,
+    warningSoft: AppColorsDark.warningSoft,
+    ink: AppColorsDark.ink,
+    inkForeground: AppColorsDark.inkForeground,
+    inkGradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [AppColorsDark.gradientInkStart, AppColorsDark.gradientInkEnd],
+    ),
+    // Heavier than the light theme's: a soft shadow is invisible on a dark
+    // ground, so cards are separated by their own surface and a firmer edge.
+    cardShadow: [
+      BoxShadow(color: Color(0x66000000), blurRadius: 12, offset: Offset(0, 4)),
+    ],
+    border: AppColorsDark.border,
+  );
+
   @override
   AppTokens copyWith({
     Color? success,

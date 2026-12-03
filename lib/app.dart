@@ -28,8 +28,9 @@ class _SmsInsightAppState extends ConsumerState<SmsInsightApp> {
       title: 'SMS Insight',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
-      // Pinned to light until the dark palette is designed properly.
-      themeMode: ThemeMode.light,
+      darkTheme: AppTheme.dark(),
+      // Follows the phone unless the user has chosen otherwise.
+      themeMode: ref.watch(themeModeProvider).value ?? ThemeMode.system,
       routerConfig: _router,
       // Above every route, so staged messages are imported regardless of
       // which screen the app happens to open on.

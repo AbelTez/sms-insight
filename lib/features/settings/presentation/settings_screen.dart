@@ -166,6 +166,32 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     await ref.read(appLockRepositoryProvider).clearPin();
   }
 
+  Future<void> _pickTheme(ThemeMode current) async {
+    final picked = await showDialog<ThemeMode>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Theme'),
+        children: [
+          for (final mode in ThemeMode.values)
+            RadioGroup<ThemeMode>(
+              groupValue: current,
+              onChanged: (value) => Navigator.of(context).pop(value),
+              child: RadioListTile<ThemeMode>(
+                value: mode,
+                title: Text(switch (mode) {
+                  ThemeMode.system => 'Match the phone',
+                  ThemeMode.light => 'Always light',
+                  ThemeMode.dark => 'Always dark',
+                }, style: AppText.sm),
+              ),
+            ),
+        ],
+      ),
+    );
+    if (picked == null) return;
+    await ref.read(preferencesRepositoryProvider).setThemeMode(picked);
+  }
+
   Future<void> _requestReception() async {
     final result = await ref.read(smsGatewayProvider).requestPermission();
     // Asked together, because reading messages the user is never told about
@@ -214,6 +240,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final preferences =
         ref.watch(preferencesProvider).value ?? const NotificationPreferences();
     final lockEnabled = ref.watch(appLockEnabledProvider).value ?? false;
+    final themeMode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -225,6 +252,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           background: tokens.successSoft,
           title: 'All data stays on this phone',
           subtitle: 'No account · No cloud sync',
+        ),
+        const SectionTitle(title: 'Appearance'),
+        AppCard.flush(
+          margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
+          child: _SettingsRow(
+            icon: AppIcons.quietHours,
+            label: 'Theme',
+            subtitle: switch (themeMode) {
+              ThemeMode.system => 'Match the phone',
+              ThemeMode.light => 'Always light',
+              ThemeMode.dark => 'Always dark',
+            },
+            onTap: () => _pickTheme(themeMode),
+            trailing: const _Chevron(),
+          ),
         ),
         const SectionTitle(title: 'Privacy & security'),
         AppCard.flush(

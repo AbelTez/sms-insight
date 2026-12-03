@@ -29,6 +29,10 @@ class Preferences extends Table {
   IntColumn get quietHoursEndMinute =>
       integer().withDefault(const Constant(7 * 60))();
 
+  /// "system", "light" or "dark". Following the system is the default,
+  /// because most people set this once for the whole phone.
+  TextColumn get themeMode => text().withDefault(const Constant('system'))();
+
   /// The app lock, if one is set.
   ///
   /// Only a hash and its salt are kept; the PIN itself is never stored, so

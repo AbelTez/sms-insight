@@ -4792,6 +4792,18 @@ class $PreferencesTable extends Preferences
     requiredDuringInsert: false,
     defaultValue: const Constant(7 * 60),
   );
+  static const VerificationMeta _themeModeMeta = const VerificationMeta(
+    'themeMode',
+  );
+  @override
+  late final GeneratedColumn<String> themeMode = GeneratedColumn<String>(
+    'theme_mode',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('system'),
+  );
   static const VerificationMeta _pinHashMeta = const VerificationMeta(
     'pinHash',
   );
@@ -4845,6 +4857,7 @@ class $PreferencesTable extends Preferences
     quietHoursEnabled,
     quietHoursStartMinute,
     quietHoursEndMinute,
+    themeMode,
     pinHash,
     pinSalt,
     lockAfterMinutes,
@@ -4919,6 +4932,12 @@ class $PreferencesTable extends Preferences
         ),
       );
     }
+    if (data.containsKey('theme_mode')) {
+      context.handle(
+        _themeModeMeta,
+        themeMode.isAcceptableOrUnknown(data['theme_mode']!, _themeModeMeta),
+      );
+    }
     if (data.containsKey('pin_hash')) {
       context.handle(
         _pinHashMeta,
@@ -4986,6 +5005,10 @@ class $PreferencesTable extends Preferences
         DriftSqlType.int,
         data['${effectivePrefix}quiet_hours_end_minute'],
       )!,
+      themeMode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}theme_mode'],
+      )!,
       pinHash: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}pin_hash'],
@@ -5029,6 +5052,10 @@ class Preference extends DataClass implements Insertable<Preference> {
   final int quietHoursStartMinute;
   final int quietHoursEndMinute;
 
+  /// "system", "light" or "dark". Following the system is the default,
+  /// because most people set this once for the whole phone.
+  final String themeMode;
+
   /// The app lock, if one is set.
   ///
   /// Only a hash and its salt are kept; the PIN itself is never stored, so
@@ -5052,6 +5079,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     required this.quietHoursEnabled,
     required this.quietHoursStartMinute,
     required this.quietHoursEndMinute,
+    required this.themeMode,
     this.pinHash,
     this.pinSalt,
     required this.lockAfterMinutes,
@@ -5069,6 +5097,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     map['quiet_hours_enabled'] = Variable<bool>(quietHoursEnabled);
     map['quiet_hours_start_minute'] = Variable<int>(quietHoursStartMinute);
     map['quiet_hours_end_minute'] = Variable<int>(quietHoursEndMinute);
+    map['theme_mode'] = Variable<String>(themeMode);
     if (!nullToAbsent || pinHash != null) {
       map['pin_hash'] = Variable<String>(pinHash);
     }
@@ -5091,6 +5120,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       quietHoursEnabled: Value(quietHoursEnabled),
       quietHoursStartMinute: Value(quietHoursStartMinute),
       quietHoursEndMinute: Value(quietHoursEndMinute),
+      themeMode: Value(themeMode),
       pinHash: pinHash == null && nullToAbsent
           ? const Value.absent()
           : Value(pinHash),
@@ -5123,6 +5153,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       quietHoursEndMinute: serializer.fromJson<int>(
         json['quietHoursEndMinute'],
       ),
+      themeMode: serializer.fromJson<String>(json['themeMode']),
       pinHash: serializer.fromJson<String?>(json['pinHash']),
       pinSalt: serializer.fromJson<String?>(json['pinSalt']),
       lockAfterMinutes: serializer.fromJson<int>(json['lockAfterMinutes']),
@@ -5144,6 +5175,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       'quietHoursEnabled': serializer.toJson<bool>(quietHoursEnabled),
       'quietHoursStartMinute': serializer.toJson<int>(quietHoursStartMinute),
       'quietHoursEndMinute': serializer.toJson<int>(quietHoursEndMinute),
+      'themeMode': serializer.toJson<String>(themeMode),
       'pinHash': serializer.toJson<String?>(pinHash),
       'pinSalt': serializer.toJson<String?>(pinSalt),
       'lockAfterMinutes': serializer.toJson<int>(lockAfterMinutes),
@@ -5159,6 +5191,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     bool? quietHoursEnabled,
     int? quietHoursStartMinute,
     int? quietHoursEndMinute,
+    String? themeMode,
     Value<String?> pinHash = const Value.absent(),
     Value<String?> pinSalt = const Value.absent(),
     int? lockAfterMinutes,
@@ -5172,6 +5205,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     quietHoursEnabled: quietHoursEnabled ?? this.quietHoursEnabled,
     quietHoursStartMinute: quietHoursStartMinute ?? this.quietHoursStartMinute,
     quietHoursEndMinute: quietHoursEndMinute ?? this.quietHoursEndMinute,
+    themeMode: themeMode ?? this.themeMode,
     pinHash: pinHash.present ? pinHash.value : this.pinHash,
     pinSalt: pinSalt.present ? pinSalt.value : this.pinSalt,
     lockAfterMinutes: lockAfterMinutes ?? this.lockAfterMinutes,
@@ -5200,6 +5234,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       quietHoursEndMinute: data.quietHoursEndMinute.present
           ? data.quietHoursEndMinute.value
           : this.quietHoursEndMinute,
+      themeMode: data.themeMode.present ? data.themeMode.value : this.themeMode,
       pinHash: data.pinHash.present ? data.pinHash.value : this.pinHash,
       pinSalt: data.pinSalt.present ? data.pinSalt.value : this.pinSalt,
       lockAfterMinutes: data.lockAfterMinutes.present
@@ -5221,6 +5256,7 @@ class Preference extends DataClass implements Insertable<Preference> {
           ..write('quietHoursEnabled: $quietHoursEnabled, ')
           ..write('quietHoursStartMinute: $quietHoursStartMinute, ')
           ..write('quietHoursEndMinute: $quietHoursEndMinute, ')
+          ..write('themeMode: $themeMode, ')
           ..write('pinHash: $pinHash, ')
           ..write('pinSalt: $pinSalt, ')
           ..write('lockAfterMinutes: $lockAfterMinutes, ')
@@ -5238,6 +5274,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     quietHoursEnabled,
     quietHoursStartMinute,
     quietHoursEndMinute,
+    themeMode,
     pinHash,
     pinSalt,
     lockAfterMinutes,
@@ -5254,6 +5291,7 @@ class Preference extends DataClass implements Insertable<Preference> {
           other.quietHoursEnabled == this.quietHoursEnabled &&
           other.quietHoursStartMinute == this.quietHoursStartMinute &&
           other.quietHoursEndMinute == this.quietHoursEndMinute &&
+          other.themeMode == this.themeMode &&
           other.pinHash == this.pinHash &&
           other.pinSalt == this.pinSalt &&
           other.lockAfterMinutes == this.lockAfterMinutes &&
@@ -5268,6 +5306,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
   final Value<bool> quietHoursEnabled;
   final Value<int> quietHoursStartMinute;
   final Value<int> quietHoursEndMinute;
+  final Value<String> themeMode;
   final Value<String?> pinHash;
   final Value<String?> pinSalt;
   final Value<int> lockAfterMinutes;
@@ -5280,6 +5319,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     this.quietHoursEnabled = const Value.absent(),
     this.quietHoursStartMinute = const Value.absent(),
     this.quietHoursEndMinute = const Value.absent(),
+    this.themeMode = const Value.absent(),
     this.pinHash = const Value.absent(),
     this.pinSalt = const Value.absent(),
     this.lockAfterMinutes = const Value.absent(),
@@ -5293,6 +5333,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     this.quietHoursEnabled = const Value.absent(),
     this.quietHoursStartMinute = const Value.absent(),
     this.quietHoursEndMinute = const Value.absent(),
+    this.themeMode = const Value.absent(),
     this.pinHash = const Value.absent(),
     this.pinSalt = const Value.absent(),
     this.lockAfterMinutes = const Value.absent(),
@@ -5306,6 +5347,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     Expression<bool>? quietHoursEnabled,
     Expression<int>? quietHoursStartMinute,
     Expression<int>? quietHoursEndMinute,
+    Expression<String>? themeMode,
     Expression<String>? pinHash,
     Expression<String>? pinSalt,
     Expression<int>? lockAfterMinutes,
@@ -5322,6 +5364,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
         'quiet_hours_start_minute': quietHoursStartMinute,
       if (quietHoursEndMinute != null)
         'quiet_hours_end_minute': quietHoursEndMinute,
+      if (themeMode != null) 'theme_mode': themeMode,
       if (pinHash != null) 'pin_hash': pinHash,
       if (pinSalt != null) 'pin_salt': pinSalt,
       if (lockAfterMinutes != null) 'lock_after_minutes': lockAfterMinutes,
@@ -5338,6 +5381,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     Value<bool>? quietHoursEnabled,
     Value<int>? quietHoursStartMinute,
     Value<int>? quietHoursEndMinute,
+    Value<String>? themeMode,
     Value<String?>? pinHash,
     Value<String?>? pinSalt,
     Value<int>? lockAfterMinutes,
@@ -5353,6 +5397,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
       quietHoursStartMinute:
           quietHoursStartMinute ?? this.quietHoursStartMinute,
       quietHoursEndMinute: quietHoursEndMinute ?? this.quietHoursEndMinute,
+      themeMode: themeMode ?? this.themeMode,
       pinHash: pinHash ?? this.pinHash,
       pinSalt: pinSalt ?? this.pinSalt,
       lockAfterMinutes: lockAfterMinutes ?? this.lockAfterMinutes,
@@ -5388,6 +5433,9 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     if (quietHoursEndMinute.present) {
       map['quiet_hours_end_minute'] = Variable<int>(quietHoursEndMinute.value);
     }
+    if (themeMode.present) {
+      map['theme_mode'] = Variable<String>(themeMode.value);
+    }
     if (pinHash.present) {
       map['pin_hash'] = Variable<String>(pinHash.value);
     }
@@ -5415,6 +5463,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
           ..write('quietHoursEnabled: $quietHoursEnabled, ')
           ..write('quietHoursStartMinute: $quietHoursStartMinute, ')
           ..write('quietHoursEndMinute: $quietHoursEndMinute, ')
+          ..write('themeMode: $themeMode, ')
           ..write('pinHash: $pinHash, ')
           ..write('pinSalt: $pinSalt, ')
           ..write('lockAfterMinutes: $lockAfterMinutes, ')
@@ -8916,6 +8965,7 @@ typedef $$PreferencesTableCreateCompanionBuilder =
       Value<bool> quietHoursEnabled,
       Value<int> quietHoursStartMinute,
       Value<int> quietHoursEndMinute,
+      Value<String> themeMode,
       Value<String?> pinHash,
       Value<String?> pinSalt,
       Value<int> lockAfterMinutes,
@@ -8930,6 +8980,7 @@ typedef $$PreferencesTableUpdateCompanionBuilder =
       Value<bool> quietHoursEnabled,
       Value<int> quietHoursStartMinute,
       Value<int> quietHoursEndMinute,
+      Value<String> themeMode,
       Value<String?> pinHash,
       Value<String?> pinSalt,
       Value<int> lockAfterMinutes,
@@ -8977,6 +9028,11 @@ class $$PreferencesTableFilterComposer
 
   ColumnFilters<int> get quietHoursEndMinute => $composableBuilder(
     column: $table.quietHoursEndMinute,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get themeMode => $composableBuilder(
+    column: $table.themeMode,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9045,6 +9101,11 @@ class $$PreferencesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get themeMode => $composableBuilder(
+    column: $table.themeMode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get pinHash => $composableBuilder(
     column: $table.pinHash,
     builder: (column) => ColumnOrderings(column),
@@ -9108,6 +9169,9 @@ class $$PreferencesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<String> get themeMode =>
+      $composableBuilder(column: $table.themeMode, builder: (column) => column);
+
   GeneratedColumn<String> get pinHash =>
       $composableBuilder(column: $table.pinHash, builder: (column) => column);
 
@@ -9163,6 +9227,7 @@ class $$PreferencesTableTableManager
                 Value<bool> quietHoursEnabled = const Value.absent(),
                 Value<int> quietHoursStartMinute = const Value.absent(),
                 Value<int> quietHoursEndMinute = const Value.absent(),
+                Value<String> themeMode = const Value.absent(),
                 Value<String?> pinHash = const Value.absent(),
                 Value<String?> pinSalt = const Value.absent(),
                 Value<int> lockAfterMinutes = const Value.absent(),
@@ -9175,6 +9240,7 @@ class $$PreferencesTableTableManager
                 quietHoursEnabled: quietHoursEnabled,
                 quietHoursStartMinute: quietHoursStartMinute,
                 quietHoursEndMinute: quietHoursEndMinute,
+                themeMode: themeMode,
                 pinHash: pinHash,
                 pinSalt: pinSalt,
                 lockAfterMinutes: lockAfterMinutes,
@@ -9189,6 +9255,7 @@ class $$PreferencesTableTableManager
                 Value<bool> quietHoursEnabled = const Value.absent(),
                 Value<int> quietHoursStartMinute = const Value.absent(),
                 Value<int> quietHoursEndMinute = const Value.absent(),
+                Value<String> themeMode = const Value.absent(),
                 Value<String?> pinHash = const Value.absent(),
                 Value<String?> pinSalt = const Value.absent(),
                 Value<int> lockAfterMinutes = const Value.absent(),
@@ -9201,6 +9268,7 @@ class $$PreferencesTableTableManager
                 quietHoursEnabled: quietHoursEnabled,
                 quietHoursStartMinute: quietHoursStartMinute,
                 quietHoursEndMinute: quietHoursEndMinute,
+                themeMode: themeMode,
                 pinHash: pinHash,
                 pinSalt: pinSalt,
                 lockAfterMinutes: lockAfterMinutes,

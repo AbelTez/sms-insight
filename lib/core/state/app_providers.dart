@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' show ThemeMode;
 
 import '../../features/alerts/data/alert_repository.dart';
 import '../../features/alerts/presentation/models/alert_view.dart';
@@ -70,6 +71,11 @@ final appLockEnabledProvider = StreamProvider<bool>(
 
 final preferencesRepositoryProvider = Provider<PreferencesRepository>(
   (ref) => PreferencesRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// Light, dark, or whatever the phone is set to.
+final themeModeProvider = StreamProvider<ThemeMode>(
+  (ref) => ref.watch(preferencesRepositoryProvider).watchThemeMode(),
 );
 
 /// Notification preferences, defaulted until the user changes them.
