@@ -41,11 +41,22 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _finish() async {
     if (!_canFinish || _saving) return;
     setState(() => _saving = true);
-    await ref.read(userProfileRepositoryProvider).save(
-      name: _name.text,
-      primaryPhone: _phone.text,
-    );
-    // The router moves on by itself once the profile exists.
+
+    try {
+      await ref.read(userProfileRepositoryProvider).save(
+        name: _name.text,
+        primaryPhone: _phone.text,
+      );
+      // The router moves on by itself once the profile exists.
+    } on Object {
+      // Without this the button would stay disabled for good, leaving the
+      // user stuck on the last step of onboarding with no way forward.
+      if (!mounted) return;
+      setState(() => _saving = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not save that. Please try again.')),
+      );
+    }
   }
 
   static const _steps = <_OnboardingStep>[
@@ -93,11 +104,19 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     final tokens = theme.tokens;
     final step = _onDetailsStep ? _detailsStep : _steps[_index];
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(Gap.xl, 40, Gap.xl, Gap.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        // Keeps the fields and the button reachable once the keyboard is
+        // up. A fixed column overflowed instead, clipping the bottom of the
+        // screen: the name field could not be reached, so the button stayed
+        // disabled and looked broken.
+        padding: const EdgeInsets.fromLTRB(Gap.xl, 40, Gap.xl, Gap.xl),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight - 64),
+          child: IntrinsicHeight(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           Row(
             children: [
               Text(
@@ -124,7 +143,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 ),
             ],
           ),
-          Expanded(
+          Flexible(
+            fit: FlexFit.loose,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,11 +264,23 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           const SizedBox(height: Gap.md),
           Center(
             child: Text(
-              'By continuing you accept the privacy policy',
-              style: AppText.xs.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              // Says why the button is inactive instead of leaving the user
+              // pressing a dead control.
+              _onDetailsStep && !_canFinish
+                  ? 'Enter your name to continue'
+                  : 'By continuing you accept the privacy policy',
+              textAlign: TextAlign.center,
+              style: AppText.xs.copyWith(
+                color: _onDetailsStep && !_canFinish
+                    ? theme.tokens.warning
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
             ),
           ),
-        ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

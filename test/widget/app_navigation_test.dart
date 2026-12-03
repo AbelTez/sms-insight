@@ -168,6 +168,43 @@ void main() {
       expect(find.text('Selam, Abel'), findsOneWidget);
     });
 
+    testWidgets('the form stays usable when the keyboard covers half the screen',
+        (tester) async {
+      await pumpApp(tester, onboarded: false);
+      await tester.tap(find.text('Skip'));
+      await pumpFrames(tester);
+
+      // Roughly what is left of a phone screen with the keyboard up. The
+      // layout used to overflow here, clipping the field and the button.
+      await tester.binding.setSurfaceSize(const Size(420, 520));
+      await pumpFrames(tester);
+
+      final nameField = find.byType(TextField).first;
+      await tester.ensureVisible(nameField);
+      await tester.enterText(nameField, 'Abel');
+      await pumpFrames(tester);
+
+      final button = find.text('Get started');
+      await tester.ensureVisible(button);
+      await tester.tap(button);
+      await pumpFrames(tester);
+
+      expect(find.text('Selam, Abel'), findsOneWidget);
+    });
+
+    testWidgets('says why the button is inactive', (tester) async {
+      await pumpApp(tester, onboarded: false);
+      await tester.tap(find.text('Skip'));
+      await pumpFrames(tester);
+
+      expect(find.text('Enter your name to continue'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField).first, 'Abel');
+      await pumpFrames(tester);
+
+      expect(find.text('Enter your name to continue'), findsNothing);
+    });
+
     testWidgets('the stored phone number is kept', (tester) async {
       await pumpApp(tester, onboarded: false);
       await tester.tap(find.text('Skip'));
