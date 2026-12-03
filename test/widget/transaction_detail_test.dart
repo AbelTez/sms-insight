@@ -1,4 +1,13 @@
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sms_insight/core/database/app_database.dart';
+import 'package:sms_insight/core/state/app_providers.dart';
+import 'package:sms_insight/features/parsing/domain/message_source.dart';
+import 'package:sms_insight/features/parsing/domain/parser_result.dart';
+import 'package:sms_insight/features/parsing/domain/provider_directory.dart';
+import 'package:sms_insight/features/transactions/domain/transaction_model.dart';
 import 'package:sms_insight/features/transactions/presentation/models/transaction_view.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sms_insight/features/transactions/presentation/transaction_detail_screen.dart';
@@ -165,5 +174,106 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text(transaction.rawSms), findsOneWidget);
+  });
+
+  group('deleting it', () {
+    late AppDatabase db;
+
+    setUp(() => db = AppDatabase.withExecutor(NativeDatabase.memory()));
+    tearDown(() => db.close());
+
+    /// The row the screen's fixture stands for, so a delete has something
+    /// real to remove.
+    Future<void> store() async {
+      final at = DateTime.utc(2026, 11, 23, 9, 42);
+      await db.into(db.messages).insert(
+        MessagesCompanion.insert(
+          id: 'm1',
+          body: 'Dear Customer, You have received ETB 4,500.00.',
+          receivedAt: at,
+          provider: ProviderType.telebirr,
+          category: MessageCategory.financial,
+          messageType: MessageType.moneyReceived,
+          processingStatus: ParseStatus.parsed,
+          source: MessageSource.automaticReceiver,
+          providerConfidence: ProviderConfidence.verifiedSender,
+          fingerprint: 'fp1',
+          createdAt: at,
+        ),
+      );
+      await db.into(db.transactions).insert(
+        TransactionsCompanion.insert(
+          id: 't1',
+          messageId: 'm1',
+          provider: ProviderType.telebirr,
+          transactionType: TransactionDirection.incoming,
+          amountMinor: 450000,
+          transactionAt: Value(at),
+          createdAt: at,
+        ),
+      );
+    }
+
+    Future<void> pumpDetail(WidgetTester tester, {VoidCallback? onBack}) async {
+      await usePhoneSurface(tester);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: TransactionDetailScreen(
+                transaction: received(),
+                onBack: onBack,
+              ),
+            ),
+          ),
+        ),
+      );
+      await pumpFrames(tester);
+    }
+
+    testWidgets('is offered on the screen', (tester) async {
+      await store();
+      await pumpDetail(tester);
+
+      await tester.scrollUntilVisible(
+        find.text('Delete this transaction'),
+        200,
+      );
+      expect(find.text('Delete this transaction'), findsOneWidget);
+    });
+
+    testWidgets('asks first, and keeps it when declined', (tester) async {
+      await store();
+      await pumpDetail(tester);
+
+      await tester.scrollUntilVisible(find.text('Delete this transaction'), 200);
+      await tester.tap(find.text('Delete this transaction'));
+      await pumpFrames(tester);
+
+      expect(find.text('Delete this transaction?'), findsOneWidget);
+      await tester.tap(find.text('Keep it'));
+      await pumpFrames(tester);
+
+      expect(await db.select(db.transactions).get(), hasLength(1));
+    });
+
+    testWidgets('removes the row and leaves the message', (tester) async {
+      await store();
+      var wentBack = false;
+      await pumpDetail(tester, onBack: () => wentBack = true);
+
+      await tester.scrollUntilVisible(find.text('Delete this transaction'), 200);
+      await tester.tap(find.text('Delete this transaction'));
+      await pumpFrames(tester);
+      await tester.tap(find.text('Delete'));
+      await pumpFrames(tester);
+
+      expect(await db.select(db.transactions).get(), isEmpty);
+      // The archive keeps what the provider sent.
+      expect(await db.select(db.messages).get(), hasLength(1));
+      // And the screen, now showing something that does not exist, is left.
+      expect(wentBack, isTrue);
+    });
   });
 }

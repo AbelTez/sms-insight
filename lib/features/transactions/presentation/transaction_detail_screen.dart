@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatting/formatters.dart';
+import '../../../core/state/app_providers.dart';
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
@@ -14,18 +16,65 @@ import 'widgets/transaction_row.dart';
 
 /// Full field breakdown for one transaction, with the original SMS one tap
 /// away so every value can be checked against its source.
-class TransactionDetailScreen extends StatefulWidget {
+class TransactionDetailScreen extends ConsumerStatefulWidget {
   const TransactionDetailScreen({super.key, required this.transaction, this.onBack});
 
   final TransactionView transaction;
   final VoidCallback? onBack;
 
   @override
-  State<TransactionDetailScreen> createState() => _TransactionDetailScreenState();
+  ConsumerState<TransactionDetailScreen> createState() =>
+      _TransactionDetailScreenState();
 }
 
-class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
+class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScreen> {
   bool _showSms = false;
+
+  /// Removes this one transaction, leaving the rest of the history alone.
+  ///
+  /// Until now the only way to get rid of anything was to clear everything,
+  /// which is not a choice between keeping and removing one row — it is a
+  /// choice between the app and nothing.
+  Future<void> _delete() async {
+    final tx = widget.transaction;
+    // Taken before the dialog: afterwards this screen is on its way out, and
+    // looking the messenger up through a context being disposed is reaching
+    // through a widget that is already gone.
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Delete this transaction?'),
+        content: Text(
+          'It comes out of your history and your totals. The original SMS '
+          'stays in Messages, so you can still read what '
+          '${tx.provider} sent.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await ref.read(transactionRepositoryProvider).delete(tx.id);
+    if (!mounted) return;
+
+    // Back to the list, because this screen is now showing something that no
+    // longer exists.
+    widget.onBack?.call();
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Transaction deleted.')),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -201,6 +250,14 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
               ),
             ),
           ),
+        const SizedBox(height: Gap.xl),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
+          child: DangerAction(
+            label: 'Delete this transaction',
+            onPressed: _delete,
+          ),
+        ),
       ],
     );
   }

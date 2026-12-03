@@ -1,6 +1,8 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatting/formatters.dart';
+import '../../../core/state/app_providers.dart';
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
@@ -13,18 +15,58 @@ import 'widgets/resource_meta.dart';
 
 /// One resource in full: the latest reported figure, when it was reported,
 /// when it expires, and every earlier reading.
-class ResourceDetailScreen extends StatefulWidget {
+class ResourceDetailScreen extends ConsumerStatefulWidget {
   const ResourceDetailScreen({super.key, required this.resource, this.onBack});
 
   final ResourceView resource;
   final VoidCallback? onBack;
 
   @override
-  State<ResourceDetailScreen> createState() => _ResourceDetailScreenState();
+  ConsumerState<ResourceDetailScreen> createState() =>
+      _ResourceDetailScreenState();
 }
 
-class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
+class _ResourceDetailScreenState extends ConsumerState<ResourceDetailScreen> {
   bool _showSms = false;
+
+  /// Removes this bundle and every reading behind it.
+  Future<void> _delete() async {
+    final resource = widget.resource;
+    final readings = resource.history.length;
+    // Taken before the dialog, for the same reason as the transaction screen.
+    final messenger = ScaffoldMessenger.of(context);
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete this ${resource.kind.label.toLowerCase()} card?'),
+        content: Text(
+          readings <= 1
+              ? 'The reading behind it goes with it. The original SMS stays '
+                    'in Messages.'
+              : 'All $readings readings behind it go with it. The original '
+                    'messages stay in Messages.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await ref.read(packageRepositoryProvider).deleteResource(resource.id);
+    if (!mounted) return;
+
+    widget.onBack?.call();
+    messenger.showSnackBar(const SnackBar(content: Text('Package deleted.')));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -198,6 +240,11 @@ class _ResourceDetailScreenState extends State<ResourceDetailScreen> {
               ),
             ),
         ],
+        const SizedBox(height: Gap.xl),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
+          child: DangerAction(label: 'Delete this package', onPressed: _delete),
+        ),
       ],
     );
   }

@@ -73,9 +73,7 @@ class PackageRepository {
           continue;
         }
 
-        final key = balance.packageInstanceId ??
-            '${balance.resourceType.name}|${balance.unit}|'
-                '${balance.expiresAt?.millisecondsSinceEpoch}';
+        final key = _groupKeyFor(balance);
 
         groups
             .putIfAbsent(key, () => <_Reading>[])
@@ -130,6 +128,48 @@ class PackageRepository {
       });
 
       return ResourcePage(resources: resources, unclassifiedCount: unclassified);
+    });
+  }
+
+  /// Which card a reading belongs to.
+  ///
+  /// Shared with [deleteResource] deliberately: a delete that worked out the
+  /// grouping for itself would eventually disagree with the list, and remove
+  /// either too much or nothing at all.
+  static String _groupKeyFor(PackageBalance balance) {
+    return balance.packageInstanceId ??
+        '${balance.resourceType.name}|${balance.unit}|'
+            '${balance.expiresAt?.millisecondsSinceEpoch}';
+  }
+
+  /// Removes one card: every reading behind it, and the bundle row if the
+  /// readings were tied to one.
+  ///
+  /// The rows are found by regrouping rather than by remembering which ones
+  /// the card was built from, so readings older than the display cap go too.
+  /// A card that came back the moment it was deleted, carrying a figure from
+  /// months ago, would be worse than no delete at all.
+  Future<int> deleteResource(String id) async {
+    final readings = await _db.select(_db.packageBalances).get();
+    final doomed = [
+      for (final reading in readings)
+        if (_groupKeyFor(reading) == id) reading.id,
+    ];
+
+    if (doomed.isEmpty) return 0;
+
+    return _db.transaction(() async {
+      final removed = await (_db.delete(
+        _db.packageBalances,
+      )..where((row) => row.id.isIn(doomed))).go();
+
+      // Only when the card was a known bundle; otherwise the id is a
+      // composite of type, unit and expiry and matches no instance row.
+      await (_db.delete(
+        _db.packageInstances,
+      )..where((row) => row.id.equals(id))).go();
+
+      return removed;
     });
   }
 

@@ -40,6 +40,16 @@ class TransactionRepository {
 
   final AppDatabase _db;
 
+  /// Removes one transaction from the history and the totals.
+  ///
+  /// The message it was read from stays in the archive. The figure is what
+  /// the user asked to be rid of; the SMS is a record of what the provider
+  /// actually sent, and deleting that on their behalf would quietly destroy
+  /// the evidence for every other figure read from the same message.
+  Future<int> delete(String id) {
+    return (_db.delete(_db.transactions)..where((row) => row.id.equals(id))).go();
+  }
+
   /// Newest first, with the message body attached so the detail screen can
   /// show the original wording without a second query.
   Stream<TransactionPage> watchTransactions([

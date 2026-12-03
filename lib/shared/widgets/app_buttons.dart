@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../theme/app_icons.dart';
 import '../theme/app_tokens.dart';
 import '../theme/app_typography.dart';
 
@@ -118,6 +119,66 @@ class AppToggle extends StatelessWidget {
       inactiveTrackColor: theme.tokens.border,
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    );
+  }
+}
+
+/// A destructive action, bordered rather than filled.
+///
+/// Deliberately not a filled button: a solid red block the width of the
+/// screen reads as the thing to press, and this never is. It is the way out
+/// for someone who wants it, not the screen's main action.
+class DangerAction extends StatelessWidget {
+  const DangerAction({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon = AppIcons.delete,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final danger = theme.tokens.danger;
+
+    return Material(
+      color: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.card,
+        side: BorderSide(color: danger.withValues(alpha: 0.4)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 18, color: danger),
+              const SizedBox(width: Gap.sm),
+              // Flexible, because the label is a sentence and the phone this
+              // runs on may be 360dp wide. A fixed Text here overflowed its
+              // row on the narrower screens.
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.sm.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: danger,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

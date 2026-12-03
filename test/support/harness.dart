@@ -1,13 +1,20 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sms_insight/shared/theme/app_theme.dart';
 
 /// Wraps a screen in the real app theme so widgets resolve the same tokens
-/// they will at runtime.
+/// they will at runtime, and in a scope so it can read providers.
+///
+/// No overrides: this is for screens whose providers sit behind a button the
+/// test does not press, so nothing reaches a database. A test that needs one
+/// builds its own [ProviderScope] with the overrides it wants.
 Widget wrapScreen(Widget child) {
-  return MaterialApp(
-    theme: AppTheme.light(),
-    home: Scaffold(body: child),
+  return ProviderScope(
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      home: Scaffold(body: child),
+    ),
   );
 }
 
