@@ -55,6 +55,9 @@ class _IngestionDrainerState extends ConsumerState<IngestionDrainer>
       // Immediately after, so anything recorded just now is announced
       // rather than waiting for the next launch.
       await ref.read(deliverAlertsProvider)();
+      // Last, so a bundle is announced as lapsed before it is removed. The
+      // alert is a record of its own and outlives the reading it came from.
+      await ref.read(packageRepositoryProvider).purgeExpired();
     } on Object {
       // Staged messages are only acknowledged once stored, so anything that
       // fails here is retried on the next resume. Failing to import is never

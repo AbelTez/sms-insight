@@ -279,6 +279,11 @@ void main() {
       await pumpApp(tester);
   
       expect(find.text('Abebe Kebede'), findsWidgets);
+
+      // Figures arrive covered, so the eye is pressed before asserting on
+      // them. That the dashboard starts covered is tested in its own file.
+      await tester.tap(find.byTooltip('Show amounts'));
+      await pumpFrames(tester);
       expect(find.textContaining('+4,500.00'), findsWidgets);
 
       // Balances are listed per account, and still labelled as SMS figures

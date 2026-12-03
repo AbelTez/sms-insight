@@ -20,10 +20,19 @@ import '../models/transaction_view.dart';
 /// A single transaction in a list: direction icon, counterparty, the type and
 /// provider, and the signed amount.
 class TransactionRow extends StatelessWidget {
-  const TransactionRow({super.key, required this.transaction, required this.onTap});
+  const TransactionRow({
+    super.key,
+    required this.transaction,
+    required this.onTap,
+    this.hideAmount = false,
+  });
 
   final TransactionView transaction;
   final VoidCallback onTap;
+
+  /// Covers the figure, for the dashboard's eye. Off by default, so the
+  /// transactions list the user has deliberately opened still reads normally.
+  final bool hideAmount;
 
   @override
   Widget build(BuildContext context) {
@@ -77,14 +86,19 @@ class TransactionRow extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '${isIncoming ? '+' : '−'}${formatEtb(transaction.amount)}',
+                  // No sign while covered: the direction is already in the
+                  // icon, and "+••••••" reads as a figure rather than a
+                  // deliberate blank.
+                  hideAmount
+                      ? hiddenMoney
+                      : '${isIncoming ? '+' : '−'}${formatEtb(transaction.amount)}',
                   style: AppText.number(
                     14,
                     color: isIncoming ? tokens.success : theme.colorScheme.onSurface,
                   ),
                 ),
                 Text(
-                  transaction.fee != null
+                  transaction.fee != null && !hideAmount
                       ? 'ETB · fee ${formatEtb(transaction.fee!)}'
                       : 'ETB',
                   style: AppText.micro.copyWith(color: theme.colorScheme.onSurfaceVariant),

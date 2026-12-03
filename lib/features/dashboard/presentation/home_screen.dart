@@ -78,6 +78,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final balances = ref.watch(accountBalancesProvider).value ?? const [];
     final capability = ref.watch(ingestionCapabilityProvider).value;
     final profile = ref.watch(userProfileProvider).value;
+    final hidden = ref.watch(amountsHiddenProvider);
 
     // One spinner until the first read lands, so an empty dashboard is never
     // mistaken for one that is still loading.
@@ -101,16 +102,34 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           // Greets by first name where one was given; the profile is always
           // present by the time this screen is reachable.
           title: profile == null ? 'Selam' : 'Selam, ${profile.greetingName}',
-          trailing: IconButton(
-            onPressed: widget.onImport,
-            icon: const Icon(AppIcons.add),
-            tooltip: 'Import SMS',
-            style: IconButton.styleFrom(
-              backgroundColor: theme.colorScheme.secondary,
-              foregroundColor: theme.colorScheme.primary,
-              minimumSize: const Size.square(40),
-              shape: const CircleBorder(),
-            ),
+          // The eye governs every figure on this screen, so it belongs in
+          // the screen's own header rather than beside any one of them.
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                onPressed: () => ref.read(amountsHiddenProvider.notifier).toggle(),
+                icon: Icon(hidden ? AppIcons.reveal : AppIcons.conceal),
+                tooltip: hidden ? 'Show amounts' : 'Hide amounts',
+                style: IconButton.styleFrom(
+                  foregroundColor: theme.colorScheme.onSurfaceVariant,
+                  minimumSize: const Size.square(40),
+                  shape: const CircleBorder(),
+                ),
+              ),
+              const SizedBox(width: Gap.xs),
+              IconButton(
+                onPressed: widget.onImport,
+                icon: const Icon(AppIcons.add),
+                tooltip: 'Import SMS',
+                style: IconButton.styleFrom(
+                  backgroundColor: theme.colorScheme.secondary,
+                  foregroundColor: theme.colorScheme.primary,
+                  minimumSize: const Size.square(40),
+                  shape: const CircleBorder(),
+                ),
+              ),
+            ],
           ),
         ),
         // Without reception there is nothing to summarise, so the prompt
@@ -137,6 +156,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: _MoneyFlowCard(
             flow: flow,
+            hidden: hidden,
             accountCount: balances.length,
             period: _period,
             onPeriodChanged: (value) => setState(() => _period = value),
@@ -147,7 +167,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           AppCard.flush(
             margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
             child: DividedColumn(
-              children: [for (final balance in balances) _BalanceRow(balance: balance)],
+              children: [
+                for (final balance in balances)
+                  _BalanceRow(balance: balance, hidden: hidden),
+              ],
             ),
           ),
           Padding(
@@ -240,6 +263,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     for (final tx in recent)
                       TransactionRow(
                         transaction: tx,
+                        hideAmount: hidden,
                         onTap: () => widget.onOpenTransaction(tx),
                       ),
                   ],
@@ -279,12 +303,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 class _MoneyFlowCard extends StatelessWidget {
   const _MoneyFlowCard({
     required this.flow,
+    required this.hidden,
     required this.accountCount,
     required this.period,
     required this.onPeriodChanged,
   });
 
   final MoneyFlow flow;
+  final bool hidden;
   final int accountCount;
   final FlowPeriod period;
   final ValueChanged<FlowPeriod> onPeriodChanged;
@@ -331,6 +357,7 @@ class _MoneyFlowCard extends StatelessWidget {
                   icon: AppIcons.incoming,
                   label: 'Received',
                   amount: flow.received,
+                  hidden: hidden,
                   onInk: onInk,
                 ),
               ),
@@ -340,6 +367,7 @@ class _MoneyFlowCard extends StatelessWidget {
                   icon: AppIcons.outgoing,
                   label: 'Sent & debited',
                   amount: flow.sent,
+                  hidden: hidden,
                   onInk: onInk,
                 ),
               ),
@@ -369,12 +397,14 @@ class _FlowTotal extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.amount,
+    required this.hidden,
     required this.onInk,
   });
 
   final IconData icon;
   final String label;
   final double amount;
+  final bool hidden;
   final Color onInk;
 
   @override
@@ -400,22 +430,29 @@ class _FlowTotal extends StatelessWidget {
           ],
         ),
         const SizedBox(height: Gap.xs),
-        Text.rich(
-          TextSpan(
-            text: formatted.substring(0, split),
+        if (hidden)
+          Text(
+            hiddenMoney,
+            maxLines: 1,
             style: AppText.number(24, color: onInk),
-            children: [
-              TextSpan(
-                text: formatted.substring(split),
-                style: AppText.number(
-                  14,
-                  color: onInk.withValues(alpha: 0.6),
+          )
+        else
+          Text.rich(
+            TextSpan(
+              text: formatted.substring(0, split),
+              style: AppText.number(24, color: onInk),
+              children: [
+                TextSpan(
+                  text: formatted.substring(split),
+                  style: AppText.number(
+                    14,
+                    color: onInk.withValues(alpha: 0.6),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
+            maxLines: 1,
           ),
-          maxLines: 1,
-        ),
       ],
     );
   }
@@ -545,9 +582,10 @@ class _ResourceMiniCard extends StatelessWidget {
 
 /// One account and what it last reported.
 class _BalanceRow extends StatelessWidget {
-  const _BalanceRow({required this.balance});
+  const _BalanceRow({required this.balance, required this.hidden});
 
   final AccountBalance balance;
+  final bool hidden;
 
   @override
   Widget build(BuildContext context) {
@@ -600,7 +638,7 @@ class _BalanceRow extends StatelessWidget {
             ),
           ),
           Text(
-            'ETB ${formatEtb(balance.amount)}',
+            hidden ? 'ETB $hiddenMoney' : 'ETB ${formatEtb(balance.amount)}',
             style: AppText.number(15, color: theme.colorScheme.onSurface),
           ),
         ],

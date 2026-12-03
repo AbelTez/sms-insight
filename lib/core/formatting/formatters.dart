@@ -100,3 +100,11 @@ String formatMinuteOfDay(int minutesFromMidnight) {
   final minute = minutesFromMidnight % 60;
   return _timeOfDay.format(DateTime(2000, 1, 1, hour, minute));
 }
+
+/// Shown in place of a money figure while amounts are covered.
+///
+/// A fixed width, deliberately: dots that follow the length of the number
+/// would announce whether a balance is in the hundreds or the hundreds of
+/// thousands, which is most of what someone reading over a shoulder wants
+/// to know.
+const String hiddenMoney = '••••••';

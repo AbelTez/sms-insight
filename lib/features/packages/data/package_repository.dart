@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart' as drift;
 
 import '../../../core/database/app_database.dart';
+import '../../../core/formatting/formatters.dart';
 import '../domain/package_model.dart';
 import '../presentation/models/resource_view.dart';
 
@@ -29,7 +30,16 @@ class PackageRepository {
   /// merge two bundles of the same kind that expire on different days, which
   /// is exactly the mistake the doc warns against: a balance message can
   /// describe several bundles at once.
-  Stream<ResourcePage> watchResources() {
+  /// Lapsed bundles are left out unless asked for. What a provider said was
+  /// valid until last Tuesday is not a balance the user holds, and a list
+  /// that keeps them turns into a graveyard the live figures have to be
+  /// found in. They are still readable by the expiry alerts, which have to
+  /// see a bundle lapse in order to say so, and the sweep that deletes them
+  /// runs straight after.
+  Stream<ResourcePage> watchResources({
+    bool includeExpired = false,
+    DateTime? now,
+  }) {
     final query = _db.select(_db.packageBalances).join([
       drift.innerJoin(
         _db.messages,
@@ -46,6 +56,9 @@ class PackageRepository {
       ..limit(maxReadings);
 
     return query.watch().map((rows) {
+      // Read per emission rather than when the stream was built, so a bundle
+      // that lapses while the app is open is judged against the clock now.
+      final at = now ?? DateTime.now();
       final groups = <String, List<_Reading>>{};
       var unclassified = 0;
 
@@ -74,6 +87,12 @@ class PackageRepository {
         // Rows arrive newest first, so the first reading is the current one.
         final readings = entry.value;
         final latest = readings.first;
+        final expiresAt = latest.balance.expiresAt;
+        if (!includeExpired &&
+            expiresAt != null &&
+            hasExpired(expiresAt, now: at)) {
+          continue;
+        }
         final kind = _kindFor(latest.balance.resourceType)!;
         final total = latest.instance?.initialAmountThousandths;
 
@@ -111,6 +130,34 @@ class PackageRepository {
       });
 
       return ResourcePage(resources: resources, unclassifiedCount: unclassified);
+    });
+  }
+
+  /// Deletes the readings and bundles whose validity has passed.
+  ///
+  /// Housekeeping, not censorship: the original SMS stays in the archive, so
+  /// what the provider actually said is still there to read. What goes is the
+  /// derived figure, which is the part that was only ever true until its
+  /// expiry date.
+  ///
+  /// Readings with no stated expiry are never touched. SQL comparisons
+  /// against NULL are not true, so they are excluded by the condition itself
+  /// rather than by a second rule that could drift from it.
+  Future<int> purgeExpired({DateTime? now}) {
+    final cutoff = (now ?? DateTime.now()).toUtc().millisecondsSinceEpoch;
+
+    return _db.transaction(() async {
+      final readings = await (_db.delete(_db.packageBalances)
+            ..where((row) => row.expiresAt.isSmallerOrEqualValue(cutoff)))
+          .go();
+
+      // After the readings, because a bundle row left behind would keep
+      // showing a name and a size for something that no longer exists.
+      await (_db.delete(_db.packageInstances)
+            ..where((row) => row.expiresAt.isSmallerOrEqualValue(cutoff)))
+          .go();
+
+      return readings;
     });
   }
 

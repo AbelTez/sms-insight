@@ -72,6 +72,11 @@ void main() {
       '22/11/2026 13:20. Ref FT26327P0QZ4. Your Current Balance is ETB '
       '44,462.50. Thank you for Banking with CBE!';
 
+  /// The fixtures' bundles are valid until late November 2026, and lapsed
+  /// bundles are no longer listed. Reading them against a fixed clock keeps
+  /// these tests about grouping and history rather than about today's date.
+  final fixtureNow = DateTime.utc(2026, 11, 23, 12);
+
   String ethioBalance(String data) =>
       'Dear customer, your remaining package balance is: $data GB valid until '
       '2026-11-26 23:59:59; 87 MIN valid until 2026-11-28 23:59:59; 164 SMS '
@@ -218,7 +223,7 @@ void main() {
     test('one entry per bundle, soonest expiry first', () async {
       await receive('EthioTelecom', ethioBalance('3.4'));
 
-      final page = await packages.watchResources().first;
+      final page = await packages.watchResources(now: fixtureNow).first;
       expect(page.resources.map((r) => r.kind), [
         ResourceKind.internet,
         ResourceKind.voice,
@@ -231,7 +236,7 @@ void main() {
     test('a balance message reports no bundle size', () async {
       await receive('EthioTelecom', ethioBalance('3.4'));
 
-      final page = await packages.watchResources().first;
+      final page = await packages.watchResources(now: fixtureNow).first;
       expect(page.resources.every((r) => r.total == null), isTrue);
       expect(page.resources.first.fraction, isNull);
     });
@@ -244,7 +249,7 @@ void main() {
         at: DateTime.utc(2026, 11, 23, 18),
       );
 
-      final page = await packages.watchResources().first;
+      final page = await packages.watchResources(now: fixtureNow).first;
       final internet = page.resources.firstWhere((r) => r.kind == ResourceKind.internet);
 
       // The newest reading is current; the older one survives as history.
@@ -260,7 +265,13 @@ void main() {
         '2026-11-23 08:30:00.',
       );
 
-      final resource = (await packages.watchResources().first).resources.single;
+      // This bundle expires on the 23rd at 08:30, so it is read on the 22nd
+      // rather than against the shared clock, which is later than that.
+      final resource = (await packages
+              .watchResources(now: DateTime.utc(2026, 11, 22, 12))
+              .first)
+          .resources
+          .single;
       expect(resource.name, 'Daily 1GB Package');
       expect(resource.total, 1.0);
       expect(resource.fraction, 1.0);
@@ -334,7 +345,7 @@ void main() {
       final after = await repository.summarise();
       expect(after.isEmpty, isTrue);
       expect((await transactions.watchTransactions().first).transactions, isEmpty);
-      expect((await packages.watchResources().first).resources, isEmpty);
+      expect((await packages.watchResources(now: fixtureNow).first).resources, isEmpty);
       expect(await alerts.watchUnreadCount().first, 0);
       expect(await messages.watchMessages().first, isEmpty);
     });

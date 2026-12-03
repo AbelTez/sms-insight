@@ -70,6 +70,23 @@ final appLockEnabledProvider = StreamProvider<bool>(
   (ref) => ref.watch(appLockRepositoryProvider).watchEnabled(),
 );
 
+/// Whether money figures on the dashboard are covered.
+///
+/// Covered on every launch rather than remembered. The point of the cover is
+/// that opening the app in a taxi or a queue does not put a balance on the
+/// screen, and a setting that remembers "shown" from last week does not do
+/// that. One tap reveals them for as long as the app stays open.
+final amountsHiddenProvider = NotifierProvider<AmountsHidden, bool>(
+  AmountsHidden.new,
+);
+
+class AmountsHidden extends Notifier<bool> {
+  @override
+  bool build() => true;
+
+  void toggle() => state = !state;
+}
+
 final preferencesRepositoryProvider = Provider<PreferencesRepository>(
   (ref) => PreferencesRepository(ref.watch(appDatabaseProvider)),
 );

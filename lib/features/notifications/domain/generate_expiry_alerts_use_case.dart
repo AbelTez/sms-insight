@@ -21,7 +21,11 @@ class GenerateExpiryAlertsUseCase {
 
   Future<int> call({DateTime? now}) async {
     final at = now ?? DateTime.now();
-    final page = await packages.watchResources().first;
+    // Expired bundles included deliberately: this is the only thing that can
+    // say one has lapsed, and the screens no longer list them.
+    final page = await packages
+        .watchResources(includeExpired: true, now: at)
+        .first;
 
     var raised = 0;
     for (final resource in page.resources) {
