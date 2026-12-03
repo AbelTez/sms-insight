@@ -88,7 +88,7 @@ class _PinPrompt extends ConsumerStatefulWidget {
 
 class _PinPromptState extends ConsumerState<_PinPrompt> {
   final TextEditingController _pin = TextEditingController();
-  bool _wrong = false;
+  String? _error;
   bool _checking = false;
 
   @override
@@ -99,26 +99,117 @@ class _PinPromptState extends ConsumerState<_PinPrompt> {
 
   Future<void> _submit() async {
     if (_checking) return;
-    setState(() => _checking = true);
 
-    final ok = await ref.read(appLockRepositoryProvider).verify(_pin.text);
-    if (!mounted) return;
-
-    if (ok) {
-      widget.onUnlocked();
+    // The field is read here rather than used to decide in advance whether
+    // the button should work. It used to be disabled until a rebuild noticed
+    // that something had been typed, and when that rebuild did not happen the
+    // app could not be unlocked at all. Nothing about unlocking now depends on
+    // a rebuild having run: the button is always pressable, and an empty field
+    // is answered rather than ignored.
+    final pin = _pin.text;
+    if (pin.isEmpty) {
+      setState(() => _error = 'Enter your PIN');
       return;
     }
+
     setState(() {
-      _wrong = true;
-      _checking = false;
-      _pin.clear();
+      _checking = true;
+      _error = null;
     });
+
+    try {
+      final ok = await ref.read(appLockRepositoryProvider).verify(pin);
+      if (!mounted) return;
+
+      if (ok) {
+        widget.onUnlocked();
+        return;
+      }
+      setState(() {
+        _error = 'That PIN is not right';
+        _checking = false;
+        _pin.clear();
+      });
+    } catch (error) {
+      // Without this, a failed read left the screen mid-check for good: the
+      // button stayed disabled, no message appeared, and the only way into the
+      // app was to reinstall it.
+      if (!mounted) return;
+      setState(() {
+        _error = 'Could not check your PIN. $error';
+        _checking = false;
+      });
+    }
+  }
+
+  /// There is no way to recover a forgotten PIN, so the screen says so and
+  /// offers the only honest alternative.
+  ///
+  /// Only a salted hash is stored, by design: the PIN cannot be read back or
+  /// sent to anyone. That leaves starting over, which is what reinstalling the
+  /// app would do anyway — this way the user is told, rather than left tapping
+  /// a screen that will never open.
+  Future<void> _forgotten() async {
+    final erase = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Forgotten PIN'),
+        content: const Text(
+          'Your PIN is not stored, only a scrambled form of it, so it cannot '
+          'be recovered or shown to you.\n\n'
+          'You can start over: this removes the lock and erases the messages, '
+          'transactions and balances stored on this phone. The SMS in your '
+          'inbox are not touched, so what is still there can be read again.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep trying'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Erase and start over'),
+          ),
+        ],
+      ),
+    );
+    if (erase != true || !mounted) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Erase stored data?'),
+        content: const Text('This cannot be undone.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Erase'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+
+    await ref.read(dataManagementRepositoryProvider).clearAllLocalData();
+    await ref.read(appLockRepositoryProvider).clearPin();
+    if (!mounted) return;
+    widget.onUnlocked();
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = theme.tokens;
+
+    // The field is focused on arrival, so the keyboard covers the lower half
+    // of the screen almost immediately. On a small phone that is enough to
+    // push the button below the fold, where it looks like it is missing or
+    // refusing to be tapped. The decoration gives up its space first.
+    final keyboardUp = MediaQuery.viewInsetsOf(context).bottom > 0;
 
     return Scaffold(
       body: SafeArea(
@@ -128,17 +219,23 @@ class _PinPromptState extends ConsumerState<_PinPrompt> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(
-                    gradient: tokens.inkGradient,
-                    borderRadius: AppRadius.feature,
+                if (!keyboardUp) ...[
+                  Container(
+                    width: 72,
+                    height: 72,
+                    decoration: BoxDecoration(
+                      gradient: tokens.inkGradient,
+                      borderRadius: AppRadius.feature,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      AppIcons.lock,
+                      size: 30,
+                      color: tokens.inkForeground,
+                    ),
                   ),
-                  alignment: Alignment.center,
-                  child: Icon(AppIcons.lock, size: 30, color: tokens.inkForeground),
-                ),
-                const SizedBox(height: Gap.xl),
+                  const SizedBox(height: Gap.xl),
+                ],
                 Text(
                   'SMS Insight is locked',
                   style: AppText.display(22, color: theme.colorScheme.onSurface),
@@ -157,23 +254,34 @@ class _PinPromptState extends ConsumerState<_PinPrompt> {
                   autofocus: true,
                   obscureText: true,
                   keyboardType: TextInputType.number,
+                  textInputAction: TextInputAction.done,
                   textAlign: TextAlign.center,
-                  // Rebuilds on every keystroke, not only when clearing an
-                  // error. Without that the button's enabled state was
-                  // decided by the previous build, so it stayed disabled
-                  // however much was typed and the app could not be
-                  // unlocked at all.
-                  onChanged: (_) => setState(() => _wrong = false),
+                  enabled: !_checking,
+                  onChanged: (_) {
+                    if (_error == null) return;
+                    setState(() => _error = null);
+                  },
                   onSubmitted: (_) => _submit(),
                   decoration: InputDecoration(
                     labelText: 'PIN',
-                    errorText: _wrong ? 'That PIN is not right' : null,
+                    errorText: _error,
                   ),
                 ),
                 const SizedBox(height: Gap.xl),
                 PrimaryButton(
-                  label: 'Unlock',
-                  onPressed: _pin.text.isEmpty || _checking ? null : _submit,
+                  label: _checking ? 'Checking…' : 'Unlock',
+                  onPressed: _checking ? null : _submit,
+                ),
+                const SizedBox(height: Gap.sm),
+                TextButton(
+                  onPressed: _checking ? null : _forgotten,
+                  child: Text(
+                    'Forgotten your PIN?',
+                    style: AppText.sm.copyWith(
+                      fontWeight: FontWeight.w600,
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
                 ),
               ],
             ),
