@@ -11,6 +11,7 @@ import '../../features/messages/data/message_repository.dart';
 import '../../features/notifications/data/local_notification_service.dart';
 import '../../features/notifications/data/preferences_repository.dart';
 import '../../features/notifications/domain/deliver_alerts_use_case.dart';
+import '../../features/notifications/domain/generate_expiry_alerts_use_case.dart';
 import '../../features/notifications/domain/notification_preferences.dart';
 import '../../features/notifications/domain/notification_service.dart';
 import '../../features/onboarding/data/user_profile_repository.dart';
@@ -65,6 +66,14 @@ final preferencesProvider = StreamProvider<NotificationPreferences>(
 /// Shows notifications. Overridden in tests with a recorder.
 final notificationServiceProvider = Provider<NotificationService>(
   (ref) => LocalNotificationService(),
+);
+
+/// Raises alerts about packages running down or out.
+final generateExpiryAlertsProvider = Provider<GenerateExpiryAlertsUseCase>(
+  (ref) => GenerateExpiryAlertsUseCase(
+    packages: ref.watch(packageRepositoryProvider),
+    alerts: ref.watch(alertRepositoryProvider),
+  ),
 );
 
 /// Announces alerts the user has not been told about yet.

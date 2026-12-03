@@ -48,6 +48,10 @@ class _IngestionDrainerState extends ConsumerState<IngestionDrainer>
   Future<void> _drain() async {
     try {
       await ref.read(drainStagedMessagesProvider)();
+      // Before delivering: a bundle can lapse with no message arriving at
+      // all, so the sweep has to run on its own schedule rather than in
+      // response to one.
+      await ref.read(generateExpiryAlertsProvider)();
       // Immediately after, so anything recorded just now is announced
       // rather than waiting for the next launch.
       await ref.read(deliverAlertsProvider)();

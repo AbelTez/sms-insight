@@ -59,6 +59,25 @@ class AlertRepository {
         .toList();
   }
 
+  /// Records an alert unless one with the same id is already there.
+  ///
+  /// Callers build the id from what the alert is about, so a sweep that runs
+  /// on every app launch produces one alert rather than one per launch.
+  Future<void> ensure(AlertRecord alert) {
+    return _db.into(_db.alerts).insert(
+      AlertsCompanion.insert(
+        id: alert.id,
+        messageId: drift.Value(alert.messageId),
+        alertType: alert.alertType,
+        title: alert.title,
+        description: alert.description,
+        priority: alert.priority,
+        createdAt: alert.createdAt,
+      ),
+      mode: drift.InsertMode.insertOrIgnore,
+    );
+  }
+
   Future<void> setRead(String id, {required bool isRead}) {
     return (_db.update(_db.alerts)..where((row) => row.id.equals(id)))
         .write(AlertsCompanion(isRead: drift.Value(isRead)));
