@@ -50,44 +50,58 @@ class AppDatabase extends _$AppDatabase {
   /// For tests, which pass an in-memory executor.
   AppDatabase.withExecutor(super.executor);
 
+  /// Adds a column only when the table does not already have it.
+  ///
+  /// Guards against the case above: a freshly created table arrives with
+  /// later columns already present, and a blind ALTER TABLE then fails.
+  Future<void> _addColumnIfMissing(
+    Migrator m,
+    TableInfo<Table, dynamic> table,
+    GeneratedColumn<Object> column,
+  ) async {
+    final existing = await customSelect(
+      'PRAGMA table_info(${table.actualTableName})',
+    ).get();
+
+    final present = existing.any(
+      (row) => row.data['name'] == column.name,
+    );
+    if (present) return;
+
+    await m.addColumn(table, column);
+  }
+
   @override
   int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
-      // 2 adds user-managed trusted senders. Existing rows are untouched:
-      // nothing about stored messages changes, only which future senders
-      // count as verified.
+      // A table created during this same run is built from the current
+      // definition, so it already has every column added in later versions.
+      // Adding one again raises "duplicate column name" and takes the whole
+      // migration down with it, which is how an upgrade from below 4 ended
+      // up leaving the database unusable. Each step therefore asks what is
+      // actually there rather than assuming what a version number implies.
       if (from < 2) {
         await m.createTable(trustedSenders);
       }
-      // 3 adds the user's profile. An existing install has none, so it is
-      // asked for once, on the next launch.
       if (from < 3) {
         await m.createTable(profiles);
       }
-      // 4 adds notification preferences. Defaults apply to existing
-      // installs, so nobody is opted into something they did not choose.
       if (from < 4) {
         await m.createTable(preferences);
       }
-      // 5 records which account a transaction moved, so balances can be
-      // reported per account rather than as one figure per provider.
       if (from < 5) {
-        await m.addColumn(transactions, transactions.accountRef);
+        await _addColumnIfMissing(m, transactions, transactions.accountRef);
       }
-      // 6 adds the app lock. Nobody is locked out by the upgrade: with no
-      // PIN set, the lock is simply off.
       if (from < 6) {
-        await m.addColumn(preferences, preferences.pinHash);
-        await m.addColumn(preferences, preferences.pinSalt);
-        await m.addColumn(preferences, preferences.lockAfterMinutes);
+        await _addColumnIfMissing(m, preferences, preferences.pinHash);
+        await _addColumnIfMissing(m, preferences, preferences.pinSalt);
+        await _addColumnIfMissing(m, preferences, preferences.lockAfterMinutes);
       }
-      // 7 remembers a light or dark preference. Existing installs follow the
-      // system, which is what they were effectively doing.
       if (from < 7) {
-        await m.addColumn(preferences, preferences.themeMode);
+        await _addColumnIfMissing(m, preferences, preferences.themeMode);
       }
     },
     beforeOpen: (details) async {
