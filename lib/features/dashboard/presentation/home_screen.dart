@@ -12,6 +12,7 @@ import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
 import '../../../shared/widgets/app_buttons.dart';
 import '../../../shared/widgets/app_card.dart';
+import '../../../shared/widgets/masked_text.dart';
 import '../../../shared/widgets/progress_ring.dart';
 import '../../../shared/widgets/screen_header.dart';
 import '../../../shared/widgets/soft_banner.dart';
@@ -547,15 +548,33 @@ class _BalanceRow extends StatelessWidget {
                     color: theme.colorScheme.onSurface,
                   ),
                 ),
-                Text(
-                  balance.accountRef == null
-                      ? 'Reported ${formatSmsDate(balance.reportedAt)}'
-                      : '${balance.accountRef} · '
-                            '${formatSmsDate(balance.reportedAt)}',
-                  style: AppText.xs.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                if (balance.accountRef == null)
+                  Text(
+                    'Reported ${formatSmsDate(balance.reportedAt)}',
+                    style: AppText.xs.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  Row(
+                    children: [
+                      MaskedText(
+                        value: balance.accountRef!,
+                        style: AppText.xs.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          '· ${formatSmsDate(balance.reportedAt)}',
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.xs.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
               ],
             ),
           ),

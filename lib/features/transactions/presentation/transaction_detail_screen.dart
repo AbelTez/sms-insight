@@ -104,13 +104,24 @@ class _TransactionDetailScreenState extends State<TransactionDetailScreen> {
                 isUnstated: !tx.hasCounterparty,
               ),
               if (tx.counterpartyPhone != null)
-                DetailRow(label: 'Phone', value: tx.counterpartyPhone!),
+                DetailRow(
+                  label: 'Phone',
+                  value: tx.counterpartyPhone!,
+                  isSensitive: true,
+                ),
+              if (tx.accountRef != null)
+                DetailRow(
+                  label: 'Your account',
+                  value: tx.accountRef!,
+                  isSensitive: true,
+                ),
               DetailRow(label: 'Provider', value: tx.provider),
               // The one field not read out of the message body.
               DetailRow(
                 label: 'Sent from',
                 value: tx.senderAddress ?? 'No address',
                 isUnstated: tx.senderAddress == null,
+                isSensitive: true,
               ),
               DetailRow(label: 'Date & time', value: formatSmsDate(tx.occurredAt)),
               DetailRow(label: 'Reference', value: tx.reference),

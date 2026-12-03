@@ -197,6 +197,7 @@ class TransactionRepository {
       counterparty: transaction.counterpartyName,
       counterpartyPhone: transaction.counterpartyPhone,
       senderAddress: message.sender,
+      accountRef: transaction.accountRef,
       fee: transaction.feeMinor == null ? null : transaction.feeMinor! / 100,
       vat: transaction.taxMinor == null ? null : transaction.taxMinor! / 100,
       reportedBalance: transaction.reportedBalanceMinor == null

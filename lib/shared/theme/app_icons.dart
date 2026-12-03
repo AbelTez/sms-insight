@@ -43,6 +43,8 @@ abstract final class AppIcons {
   static const shieldCheck = Icons.verified_user_outlined;
   static const lock = Icons.lock_outline;
   static const hideAmounts = Icons.visibility_off_outlined;
+  static const reveal = Icons.visibility_outlined;
+  static const conceal = Icons.visibility_off_outlined;
   static const provider = Icons.account_balance_outlined;
   static const device = Icons.smartphone_rounded;
   static const quietHours = Icons.nightlight_round;

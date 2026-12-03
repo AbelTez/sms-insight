@@ -42,6 +42,7 @@ class TransactionView {
     this.counterparty,
     this.counterpartyPhone,
     this.senderAddress,
+    this.accountRef,
     this.fee,
     this.vat,
     this.reportedBalance,
@@ -66,6 +67,9 @@ class TransactionView {
   /// Shown on the detail screen because it is the evidence behind the record:
   /// everything else was read out of a message body, but this is who sent it.
   final String? senderAddress;
+
+  /// Which of the user's own accounts moved, as the bank masked it.
+  final String? accountRef;
   final double? fee;
   final double? vat;
   final double? reportedBalance;

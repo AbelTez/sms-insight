@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sms_insight/features/transactions/presentation/models/transaction_view.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sms_insight/features/transactions/presentation/transaction_detail_screen.dart';
+import 'package:sms_insight/shared/widgets/detail_row.dart';
 
 import '../support/harness.dart';
 
@@ -107,14 +109,42 @@ void main() {
     expect(find.text('Partially parsed'), findsOneWidget);
   });
 
-  testWidgets('shows the address the message came from', (tester) async {
+  testWidgets('shows the address the message came from, once asked', (tester) async {
     await usePhoneSurface(tester);
     await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: received())));
 
     // The one field not read out of the message body, so it is the evidence
-    // behind the record.
+    // behind the record — but covered until the user asks, like every other
+    // number that identifies an account.
     expect(find.text('Sent from'), findsOneWidget);
+    expect(find.text('127'), findsNothing);
+
+    final senderRow = find.byWidgetPredicate(
+      (widget) => widget is DetailRow && widget.label == 'Sent from',
+    );
+    await tester.tap(
+      find.descendant(of: senderRow, matching: find.byType(InkResponse)),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('127'), findsOneWidget);
+  });
+
+  testWidgets('revealing one number leaves the others covered', (tester) async {
+    await usePhoneSurface(tester);
+    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: received())));
+
+    final senderRow = find.byWidgetPredicate(
+      (widget) => widget is DetailRow && widget.label == 'Sent from',
+    );
+    await tester.tap(
+      find.descendant(of: senderRow, matching: find.byType(InkResponse)),
+    );
+    await tester.pumpAndSettle();
+
+    // Showing the sender is not consent to show the counterparty's number.
+    expect(find.text('127'), findsOneWidget);
+    expect(find.text('2519****4521'), findsNothing);
   });
 
   testWidgets('says so when a record has no sender address', (tester) async {
