@@ -25,6 +25,7 @@ import '../../features/settings/data/data_management_repository.dart';
 import '../../features/settings/data/trusted_sender_repository.dart';
 import '../../features/transactions/data/transaction_repository.dart';
 import '../../features/transactions/presentation/models/transaction_view.dart';
+import '../../features/security/data/app_lock_repository.dart';
 import '../database/app_database.dart';
 
 /// The database, opened once for the app's lifetime.
@@ -55,6 +56,15 @@ final messageRepositoryProvider = Provider<MessageRepository>(
 
 final dataManagementRepositoryProvider = Provider<DataManagementRepository>(
   (ref) => DataManagementRepository(ref.watch(appDatabaseProvider)),
+);
+
+final appLockRepositoryProvider = Provider<AppLockRepository>(
+  (ref) => AppLockRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// Whether a PIN is set.
+final appLockEnabledProvider = StreamProvider<bool>(
+  (ref) => ref.watch(appLockRepositoryProvider).watchEnabled(),
 );
 
 final preferencesRepositoryProvider = Provider<PreferencesRepository>(

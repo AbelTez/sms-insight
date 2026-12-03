@@ -51,7 +51,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.withExecutor(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -76,6 +76,13 @@ class AppDatabase extends _$AppDatabase {
       // reported per account rather than as one figure per provider.
       if (from < 5) {
         await m.addColumn(transactions, transactions.accountRef);
+      }
+      // 6 adds the app lock. Nobody is locked out by the upgrade: with no
+      // PIN set, the lock is simply off.
+      if (from < 6) {
+        await m.addColumn(preferences, preferences.pinHash);
+        await m.addColumn(preferences, preferences.pinSalt);
+        await m.addColumn(preferences, preferences.lockAfterMinutes);
       }
     },
     beforeOpen: (details) async {

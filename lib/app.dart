@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/state/app_providers.dart';
 import 'features/ingestion/presentation/ingestion_drainer.dart';
+import 'features/security/presentation/lock_gate.dart';
 import 'routing/app_router.dart';
 import 'shared/theme/app_theme.dart';
 
@@ -32,7 +33,11 @@ class _SmsInsightAppState extends ConsumerState<SmsInsightApp> {
       routerConfig: _router,
       // Above every route, so staged messages are imported regardless of
       // which screen the app happens to open on.
-      builder: (context, child) => IngestionDrainer(child: child ?? const SizedBox.shrink()),
+      // The importer sits outside the lock: messages keep arriving and
+      // being recorded while the screen is covered.
+      builder: (context, child) => IngestionDrainer(
+        child: LockGate(child: child ?? const SizedBox.shrink()),
+      ),
     );
   }
 }

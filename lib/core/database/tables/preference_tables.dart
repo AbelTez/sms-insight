@@ -29,6 +29,16 @@ class Preferences extends Table {
   IntColumn get quietHoursEndMinute =>
       integer().withDefault(const Constant(7 * 60))();
 
+  /// The app lock, if one is set.
+  ///
+  /// Only a hash and its salt are kept; the PIN itself is never stored, so
+  /// reading this table does not reveal it.
+  TextColumn get pinHash => text().nullable()();
+  TextColumn get pinSalt => text().nullable()();
+
+  /// How long the app may stay open in the background before locking again.
+  IntColumn get lockAfterMinutes => integer().withDefault(const Constant(1))();
+
   /// The newest alert already announced, as epoch milliseconds.
   ///
   /// Without it a restart would re-notify everything in the table, which is

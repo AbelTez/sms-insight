@@ -125,6 +125,47 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
 
   /// Asks for the permission, then re-reads the capability so the row and
   /// any prompt elsewhere update together.
+  /// Asks for a PIN twice, so a typo does not lock the user out of their
+  /// own records.
+  Future<void> _setPin() async {
+    final pin = await showDialog<String>(
+      context: context,
+      builder: (context) => const _PinDialog(),
+    );
+    if (pin == null) return;
+
+    await ref.read(appLockRepositoryProvider).setPin(pin);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('App lock is on.')),
+    );
+  }
+
+  Future<void> _removePin() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Turn off the app lock?'),
+        content: const Text(
+          'Anyone who picks up your phone will be able to read your balances '
+          'and messages.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it on'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Turn off'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await ref.read(appLockRepositoryProvider).clearPin();
+  }
+
   Future<void> _requestReception() async {
     final result = await ref.read(smsGatewayProvider).requestPermission();
     // Asked together, because reading messages the user is never told about
@@ -172,6 +213,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         IngestionCapability.unsupported;
     final preferences =
         ref.watch(preferencesProvider).value ?? const NotificationPreferences();
+    final lockEnabled = ref.watch(appLockEnabledProvider).value ?? false;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -189,18 +231,25 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: DividedColumn(
             children: [
-              // No switch until there is a lock behind it: a control that
-              // claims a protection the app does not provide is worse than
-              // none at all.
               _SettingsRow(
                 icon: AppIcons.lock,
                 label: 'App lock',
-                subtitle: 'Not set up yet',
-                onTap: () => _notYet(
-                  'Locking the app with a fingerprint or PIN is not built yet.',
+                subtitle: lockEnabled
+                    ? 'PIN required when you come back'
+                    : 'Off · anyone with your phone can read this',
+                trailing: AppToggle(
+                  value: lockEnabled,
+                  onChanged: (value) =>
+                      value ? _setPin() : _removePin(),
                 ),
-                trailing: const _Chevron(),
               ),
+              if (lockEnabled)
+                _SettingsRow(
+                  icon: AppIcons.lock,
+                  label: 'Change PIN',
+                  onTap: _setPin,
+                  trailing: const _Chevron(),
+                ),
               _SettingsRow(
                 icon: AppIcons.hideAmounts,
                 label: 'Hide amounts in notifications',
@@ -390,6 +439,85 @@ class _Chevron extends StatelessWidget {
       AppIcons.forward,
       size: 18,
       color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+  }
+}
+
+
+/// Collects a PIN and its confirmation.
+class _PinDialog extends StatefulWidget {
+  const _PinDialog();
+
+  @override
+  State<_PinDialog> createState() => _PinDialogState();
+}
+
+class _PinDialogState extends State<_PinDialog> {
+  final TextEditingController _pin = TextEditingController();
+  final TextEditingController _confirm = TextEditingController();
+
+  static const int _minimumLength = 4;
+
+  @override
+  void dispose() {
+    _pin.dispose();
+    _confirm.dispose();
+    super.dispose();
+  }
+
+  String? get _problem {
+    if (_pin.text.length < _minimumLength) {
+      return 'Use at least $_minimumLength digits';
+    }
+    if (_confirm.text.isNotEmpty && _confirm.text != _pin.text) {
+      return 'The two do not match';
+    }
+    return null;
+  }
+
+  bool get _canSubmit =>
+      _problem == null && _confirm.text == _pin.text && _pin.text.isNotEmpty;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Set a PIN'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextField(
+            controller: _pin,
+            autofocus: true,
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(labelText: 'PIN'),
+          ),
+          const SizedBox(height: Gap.md),
+          TextField(
+            controller: _confirm,
+            obscureText: true,
+            keyboardType: TextInputType.number,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: 'Repeat it',
+              // Asked twice because a typo here locks the user out of their
+              // own records, and there is no reset.
+              errorText: _problem,
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed: _canSubmit ? () => Navigator.of(context).pop(_pin.text) : null,
+          child: const Text('Set PIN'),
+        ),
+      ],
     );
   }
 }
