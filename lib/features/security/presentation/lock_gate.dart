@@ -158,9 +158,12 @@ class _PinPromptState extends ConsumerState<_PinPrompt> {
                   obscureText: true,
                   keyboardType: TextInputType.number,
                   textAlign: TextAlign.center,
-                  onChanged: (_) {
-                    if (_wrong) setState(() => _wrong = false);
-                  },
+                  // Rebuilds on every keystroke, not only when clearing an
+                  // error. Without that the button's enabled state was
+                  // decided by the previous build, so it stayed disabled
+                  // however much was typed and the app could not be
+                  // unlocked at all.
+                  onChanged: (_) => setState(() => _wrong = false),
                   onSubmitted: (_) => _submit(),
                   decoration: InputDecoration(
                     labelText: 'PIN',
