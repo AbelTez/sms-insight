@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 8 and up composes the icon from these layers and applies its own
+     mask, so the launcher decides whether it is a circle, a squircle or a
+     teardrop. The monochrome layer is what Android 13 tints for themed
+     icons; without it the app is the only one on the home screen that
+     ignores the user's wallpaper colours. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@mipmap/ic_launcher_background" />
+    <foreground android:drawable="@mipmap/ic_launcher_foreground" />
+    <monochrome android:drawable="@mipmap/ic_launcher_monochrome" />
+</adaptive-icon>

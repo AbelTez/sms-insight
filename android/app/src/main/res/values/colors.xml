@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The app's ink surface, from lib/shared/theme/app_colors.dart. The
+         window is painted with it before Flutter has drawn anything, so the
+         launch does not flash white on the way into a dark app. -->
+    <color name="ink">#012527</color>
+</resources>

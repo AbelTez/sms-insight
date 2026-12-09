@@ -38,7 +38,10 @@ class LocalNotificationService implements NotificationService {
 
     await _plugin.initialize(
       settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // Not the launcher icon: Android paints the status bar icon as a
+        // flat silhouette, so a full-colour icon arrives as a white blob
+        // with no shape to it. This one is drawn to be a silhouette.
+        android: AndroidInitializationSettings('@drawable/ic_notification'),
       ),
     );
 

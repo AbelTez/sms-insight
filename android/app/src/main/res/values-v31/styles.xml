@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 12 replaced the window-background splash with its own, which
+         draws the app icon on this colour. Left at the default it would be
+         the system window background — white on most phones — and the app
+         would flash white before its first frame. -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
+        <item name="android:windowSplashScreenBackground">@color/ink</item>
+    </style>
+</resources>
