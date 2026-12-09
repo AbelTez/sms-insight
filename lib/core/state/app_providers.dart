@@ -13,6 +13,7 @@ import '../../features/insights/data/insights_repository.dart';
 import '../../features/insights/domain/monthly_insights.dart';
 import '../../features/messages/data/message_repository.dart';
 import '../../features/notifications/data/local_notification_service.dart';
+import '../../features/categories/data/category_repository.dart';
 import '../../features/notifications/data/preferences_repository.dart';
 import '../../features/notifications/domain/deliver_alerts_use_case.dart';
 import '../../features/notifications/domain/generate_expiry_alerts_use_case.dart';
@@ -63,6 +64,15 @@ final dataManagementRepositoryProvider = Provider<DataManagementRepository>(
 
 final appLockRepositoryProvider = Provider<AppLockRepository>(
   (ref) => AppLockRepository(ref.watch(appDatabaseProvider)),
+);
+
+final categoryRepositoryProvider = Provider<CategoryRepository>(
+  (ref) => CategoryRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// Every category, in the order the user arranged them.
+final categoriesProvider = StreamProvider<List<Category>>(
+  (ref) => ref.watch(categoryRepositoryProvider).watchCategories(),
 );
 
 /// Whether a PIN is set.

@@ -2,6 +2,8 @@ import 'package:drift/drift.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
+import '../../categories/data/category_repository.dart';
+import '../../parsing/domain/transaction_remark.dart';
 import '../../../core/formatting/formatters.dart';
 import '../../alerts/domain/alert_model.dart';
 import '../../messages/domain/sms_message.dart';
@@ -72,6 +74,19 @@ class DriftMessageStore implements MessageStore {
 
       final transaction = result.transaction;
       if (transaction != null) {
+        // Read from the body rather than from the parse: the receipt wording
+        // differs by bank, but a labelled note does not.
+        final remark = TransactionRemark.extract(message.body);
+
+        // A rule the user taught, or failing that a guess from their own
+        // note. Null is a real answer — it means the transaction arrives
+        // uncategorised and the app says so rather than filing it somewhere
+        // plausible and wrong.
+        final categoryId = await CategoryRepository(_db).resolveFor(
+          counterparty: transaction.counterpartyName,
+          remark: remark,
+        );
+
         await _db.into(_db.transactions).insert(
           TransactionsCompanion.insert(
             id: transaction.id,
@@ -90,6 +105,8 @@ class DriftMessageStore implements MessageStore {
             reportedBalanceMinor: Value(transaction.reportedBalanceMinor),
             transactionAt: Value(transaction.transactionAt),
             reference: Value(transaction.reference),
+            categoryId: Value(categoryId),
+            remark: Value(remark),
             createdAt: now,
           ),
         );

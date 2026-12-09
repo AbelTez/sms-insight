@@ -3,6 +3,7 @@ import 'package:drift/drift.dart';
 import '../../../features/parsing/domain/parser_result.dart';
 import '../../../features/transactions/domain/transaction_model.dart';
 import '../converters.dart';
+import 'category_tables.dart';
 import 'message_tables.dart';
 
 /// Financial transactions extracted from messages.
@@ -14,6 +15,7 @@ import 'message_tables.dart';
 @TableIndex(name: 'idx_transactions_occurred_at', columns: {#transactionAt})
 @TableIndex(name: 'idx_transactions_type', columns: {#transactionType})
 @TableIndex(name: 'idx_transactions_provider_reference', columns: {#provider, #reference})
+@TableIndex(name: 'idx_transactions_category', columns: {#categoryId})
 class Transactions extends Table {
   TextColumn get id => text()();
 
@@ -49,6 +51,19 @@ class Transactions extends Table {
       integer().map(const DateTimeMillisConverter()).nullable()();
 
   TextColumn get reference => text().nullable()();
+
+  /// What the money was for, as the user decided. Null means nobody has said
+  /// yet — which is a real state the UI has to show, not a zero.
+  ///
+  /// Set to null rather than cascading if the category is deleted: losing a
+  /// label is not a reason to lose the transaction.
+  TextColumn get categoryId =>
+      text().references(Categories, #id, onDelete: KeyAction.setNull).nullable()();
+
+  /// The note the user attached when they made the transfer, where the
+  /// provider echoed it back. The best category signal there is: written by
+  /// the person who knew what the money was for, as they spent it.
+  TextColumn get remark => text().nullable()();
 
   IntColumn get createdAt => integer().map(const DateTimeMillisConverter())();
 

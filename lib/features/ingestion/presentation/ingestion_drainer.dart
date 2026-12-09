@@ -47,6 +47,9 @@ class _IngestionDrainerState extends ConsumerState<IngestionDrainer>
 
   Future<void> _drain() async {
     try {
+      // Before importing: a message arriving in this same pass may be filed
+      // by a rule, and a rule points at a category that has to exist.
+      await ref.read(categoryRepositoryProvider).ensureDefaults();
       await ref.read(drainStagedMessagesProvider)();
       // Before delivering: a bundle can lapse with no message arriving at
       // all, so the sweep has to run on its own schedule rather than in

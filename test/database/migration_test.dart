@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sms_insight/core/database/app_database.dart';
+import 'package:sms_insight/features/categories/data/category_repository.dart';
 import 'package:sms_insight/features/notifications/data/preferences_repository.dart';
 import 'package:sms_insight/features/notifications/domain/notification_preferences.dart';
 import 'package:sms_insight/features/onboarding/data/user_profile_repository.dart';
@@ -115,6 +116,12 @@ void main() {
               'INTEGER NOT NULL DEFAULT 1',
             );
           }
+          if (version >= 7) {
+            raw.execute(
+              "ALTER TABLE preferences ADD COLUMN theme_mode TEXT NOT NULL "
+              "DEFAULT 'system'",
+            );
+          }
 
           raw.execute('PRAGMA user_version = $version');
         },
@@ -122,7 +129,7 @@ void main() {
     );
   }
 
-  for (final from in [1, 2, 3, 4, 5, 6]) {
+  for (final from in [1, 2, 3, 4, 5, 6, 7]) {
     test('upgrades from version $from and stays usable', () async {
       final db = openAt(from);
       addTearDown(db.close);
@@ -149,6 +156,19 @@ void main() {
         TransactionsCompanion(accountRef: const Value('5138**011')),
       );
       expect((await db.select(db.transactions).getSingle()).accountRef, '5138**011');
+
+      // Added in 8: two new tables and two new columns, all of which the
+      // categories feature reads on every launch.
+      expect(await CategoryRepository(db).ensureDefaults(), greaterThan(0));
+      final filed = await CategoryRepository(db).rememberRule(
+        counterparty: 'Abebe Kebede',
+        categoryId: 'cat_family',
+      );
+      expect(filed, greaterThanOrEqualTo(0));
+      await db.update(db.transactions).write(
+        const TransactionsCompanion(remark: Value('school fee')),
+      );
+      expect((await db.select(db.transactions).getSingle()).remark, 'school fee');
     });
   }
 }

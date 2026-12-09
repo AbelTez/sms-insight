@@ -4,6 +4,7 @@ import 'package:drift_flutter/drift_flutter.dart';
 // Imported for the generated part file, which resolves types against this
 // library rather than against the table definitions.
 import '../../features/alerts/domain/alert_model.dart';
+import '../../features/categories/domain/category_model.dart';
 import '../../features/packages/domain/package_model.dart';
 import '../../features/parsing/domain/message_source.dart';
 import '../../features/parsing/domain/parser_result.dart';
@@ -12,6 +13,7 @@ import '../../features/transactions/domain/transaction_model.dart';
 import 'converters.dart';
 
 import 'tables/alert_tables.dart';
+import 'tables/category_tables.dart';
 import 'tables/message_tables.dart';
 import 'tables/package_tables.dart';
 import 'tables/preference_tables.dart';
@@ -20,6 +22,7 @@ import 'tables/sender_tables.dart';
 import 'tables/transaction_tables.dart';
 
 export 'tables/alert_tables.dart';
+export 'tables/category_tables.dart';
 export 'tables/message_tables.dart';
 export 'tables/package_tables.dart';
 export 'tables/preference_tables.dart';
@@ -41,6 +44,8 @@ part 'app_database.g.dart';
     TrustedSenders,
     Profiles,
     Preferences,
+    Categories,
+    CategoryRules,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -86,8 +91,32 @@ class AppDatabase extends _$AppDatabase {
     await m.addColumn(table, column);
   }
 
+  /// Creates a table only when it is not already there.
+  ///
+  /// Same reasoning as [_addColumnIfMissing]: a table created during this
+  /// run is built from the current definition, and asking for it again
+  /// raises "table already exists" and takes the whole migration with it.
+  Future<void> _createTableIfMissing(Migrator m, TableInfo<Table, dynamic> table) async {
+    final existing = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?",
+      variables: [Variable<String>(table.actualTableName)],
+    ).get();
+    if (existing.isNotEmpty) return;
+    await m.createTable(table);
+  }
+
+  /// Creates an index only when it is not already there.
+  Future<void> _createIndexIfMissing(Migrator m, Index index) async {
+    final existing = await customSelect(
+      "SELECT name FROM sqlite_master WHERE type = 'index' AND name = ?",
+      variables: [Variable<String>(index.entityName)],
+    ).get();
+    if (existing.isNotEmpty) return;
+    await m.create(index);
+  }
+
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -117,6 +146,20 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 7) {
         await _addColumnIfMissing(m, preferences, preferences.themeMode);
+      }
+      if (from < 8) {
+        await _createTableIfMissing(m, categories);
+        await _createTableIfMissing(m, categoryRules);
+        await _addColumnIfMissing(m, transactions, transactions.categoryId);
+        await _addColumnIfMissing(m, transactions, transactions.remark);
+        // Indexes are not created with their table: createTable writes the
+        // table alone, while a fresh install gets the indexes from
+        // createAll. Without this an upgraded database has no unique
+        // constraint on a rule's name, and teaching the same rule twice
+        // fails on an ON CONFLICT clause that matches nothing — a crash
+        // only ever seen by users who already had the app.
+        await _createIndexIfMissing(m, idxCategoryRulesMatch);
+        await _createIndexIfMissing(m, idxTransactionsCategory);
       }
     },
     beforeOpen: (details) async {
