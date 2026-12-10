@@ -9,6 +9,7 @@ import '../../../shared/theme/app_typography.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/screen_header.dart';
+import '../../advice/presentation/advice_card.dart';
 import '../../categories/presentation/category_visuals.dart';
 import '../domain/monthly_insights.dart';
 
@@ -187,6 +188,13 @@ class _Body extends StatelessWidget {
         // Before who the money went to: the question is what it was spent
         // on, and a name answers that only when you already remember who
         // the name is.
+        // Last month, read before this month's detail: the detail answers
+        // "what happened", and this answers "so what".
+        const SectionTitle(title: 'Last month'),
+        const Padding(
+          padding: EdgeInsets.symmetric(horizontal: Gap.screen),
+          child: AdviceCard(),
+        ),
         if (insights.categories.isNotEmpty) ...[
           const SectionTitle(title: 'What it went on'),
           AppCard.flush(

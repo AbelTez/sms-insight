@@ -50,5 +50,8 @@ abstract final class AppIcons {
   static const device = Icons.smartphone_rounded;
   static const quietHours = Icons.nightlight_round;
   static const delete = Icons.delete_outline_rounded;
+
+  /// The month's summary and the advice built from it.
+  static const insights = Icons.auto_graph_rounded;
   static const onboardingIntro = Icons.auto_awesome_rounded;
 }

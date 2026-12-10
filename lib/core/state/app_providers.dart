@@ -13,6 +13,9 @@ import '../../features/insights/data/insights_repository.dart';
 import '../../features/insights/domain/monthly_insights.dart';
 import '../../features/messages/data/message_repository.dart';
 import '../../features/notifications/data/local_notification_service.dart';
+import '../../features/advice/data/advice_repository.dart';
+import '../../features/advice/domain/generate_month_start_alert_use_case.dart';
+import '../../features/advice/domain/monthly_advice.dart';
 import '../../features/budget/data/budget_repository.dart';
 import '../../features/budget/domain/generate_budget_alerts_use_case.dart';
 import '../../features/budget/domain/spending_pace.dart';
@@ -90,6 +93,26 @@ final spendingPaceProvider = StreamProvider<SpendingPace>(
 final generateBudgetAlertsProvider = Provider<GenerateBudgetAlertsUseCase>(
   (ref) => GenerateBudgetAlertsUseCase(
     budget: ref.watch(budgetRepositoryProvider),
+    alerts: ref.watch(alertRepositoryProvider),
+  ),
+);
+
+final adviceRepositoryProvider = Provider<AdviceRepository>(
+  (ref) => AdviceRepository(
+    insights: ref.watch(insightsRepositoryProvider),
+    budget: ref.watch(budgetRepositoryProvider),
+  ),
+);
+
+/// What the finished month looked like, said in a few sentences.
+final monthlyAdviceProvider = StreamProvider<MonthlyAdvice>(
+  (ref) => ref.watch(adviceRepositoryProvider).watch(),
+);
+
+final generateMonthStartAlertProvider =
+    Provider<GenerateMonthStartAlertUseCase>(
+  (ref) => GenerateMonthStartAlertUseCase(
+    advice: ref.watch(adviceRepositoryProvider),
     alerts: ref.watch(alertRepositoryProvider),
   ),
 );

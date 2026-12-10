@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/state/app_providers.dart';
+import '../../advice/domain/generate_month_start_alert_use_case.dart';
+import '../../advice/presentation/advice_card.dart';
 import '../../budget/domain/spending_pace.dart';
 import '../../categories/presentation/transaction_actions_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
@@ -165,6 +167,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onPeriodChanged: (value) => setState(() => _period = value),
           ),
         ),
+        // Only in the days after a month turns. A summary of last month is
+        // worth reading on the second of the month and is clutter on the
+        // twenty-fourth, by which time the pace card above is the thing
+        // that matters.
+        if (DateTime.now().day <=
+            GenerateMonthStartAlertUseCase.withinDays) ...[
+          const SizedBox(height: Gap.md),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: Gap.screen),
+            child: AdviceCard(showWhenEmpty: false),
+          ),
+        ],
         if (pace != null && pace.verdict != PaceVerdict.noLimit) ...[
           const SizedBox(height: Gap.md),
           Padding(

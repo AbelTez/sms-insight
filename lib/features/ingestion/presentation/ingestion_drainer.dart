@@ -58,6 +58,9 @@ class _IngestionDrainerState extends ConsumerState<IngestionDrainer>
       // After the import, because the message that just arrived is usually
       // the spend being warned about.
       await ref.read(generateBudgetAlertsProvider)();
+      // Once the new month has started: the first time the app is opened in
+      // it, the finished month is announced.
+      await ref.read(generateMonthStartAlertProvider)();
       // Immediately after, so anything recorded just now is announced
       // rather than waiting for the next launch.
       await ref.read(deliverAlertsProvider)();
