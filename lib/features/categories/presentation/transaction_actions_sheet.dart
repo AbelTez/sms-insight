@@ -19,14 +19,26 @@ Future<void> showTransactionActions(
   BuildContext context,
   WidgetRef ref,
   TransactionView transaction,
-) {
-  return showModalBottomSheet<void>(
+) async {
+  final chosen = await showModalBottomSheet<_SheetResult>(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
     builder: (context) => _ActionsSheet(transaction: transaction),
   );
+
+  // The picker is opened from the screen's context, not the sheet's.
+  //
+  // The sheet closes itself first, and anything shown from a context that
+  // has just been popped is shown from a route that no longer exists — the
+  // tap did nothing at all, with no error to explain it. So the sheet
+  // reports what was chosen and the caller, which is still mounted, acts.
+  if (chosen != _SheetResult.categorise || !context.mounted) return;
+  await showCategoryPicker(context, ref, transaction);
 }
+
+/// What the sheet was asked for. Acted on by its caller.
+enum _SheetResult { categorise }
 
 class _ActionsSheet extends ConsumerWidget {
   const _ActionsSheet({required this.transaction});
@@ -79,10 +91,7 @@ class _ActionsSheet extends ConsumerWidget {
               label: current == null
                   ? 'Add to a category'
                   : 'Change category · ${current.name}',
-              onTap: () async {
-                Navigator.of(context).pop();
-                await showCategoryPicker(context, ref, transaction);
-              },
+              onTap: () => Navigator.of(context).pop(_SheetResult.categorise),
             ),
             if (current != null)
               _SheetAction(
@@ -273,7 +282,7 @@ class _CategoryPicker extends ConsumerWidget {
           children: [
             Text(
               'What was this for?',
-              style: AppText.display(18, color: theme.colorScheme.onSurface),
+              style: AppText.display(20, color: theme.colorScheme.onSurface),
             ),
             const SizedBox(height: Gap.lg),
             for (final group in [
@@ -283,7 +292,7 @@ class _CategoryPicker extends ConsumerWidget {
               if (group.items.isNotEmpty) ...[
                 Text(
                   group.label.toUpperCase(),
-                  style: AppText.micro.copyWith(
+                  style: AppText.xs.copyWith(
                     fontWeight: FontWeight.w700,
                     letterSpacing: 0.6,
                     color: theme.colorScheme.onSurfaceVariant,
@@ -291,12 +300,13 @@ class _CategoryPicker extends ConsumerWidget {
                 ),
                 const SizedBox(height: Gap.sm),
                 Wrap(
-                  spacing: Gap.sm,
-                  runSpacing: Gap.sm,
+                  spacing: Gap.md,
+                  runSpacing: Gap.md,
                   children: [
                     for (final category in group.items)
                       CategoryChip(
                         category: category,
+                        size: CategoryChipSize.target,
                         onTap: () => Navigator.of(context).pop(category),
                       ),
                   ],

@@ -41,16 +41,33 @@ const List<int> selectableColors = [
 IconData iconForCategory(String? iconKey) =>
     categoryIcons[iconKey] ?? Icons.category_rounded;
 
-/// A category as a small coloured label.
+/// How much room a chip is given.
+enum CategoryChipSize {
+  /// Under a transaction row, where it is a label beside other text.
+  label,
+
+  /// In the picker, where it is the thing being tapped. Sized to the 44dp
+  /// the hand actually needs: a chip built for a list row is a target the
+  /// thumb misses, and a picker made of them is slower than typing.
+  target,
+}
+
+/// A category as a coloured label.
 ///
 /// Also renders the absence of one. An uncategorised transaction is not a
 /// blank space: it is the thing the user has to act on for the month's
 /// breakdown to mean anything, so it says so.
 class CategoryChip extends StatelessWidget {
-  const CategoryChip({super.key, required this.category, this.onTap});
+  const CategoryChip({
+    super.key,
+    required this.category,
+    this.onTap,
+    this.size = CategoryChipSize.label,
+  });
 
   final Category? category;
   final VoidCallback? onTap;
+  final CategoryChipSize size;
 
   @override
   Widget build(BuildContext context) {
@@ -65,6 +82,8 @@ class CategoryChip extends StatelessWidget {
         ? Icons.help_outline_rounded
         : iconForCategory(known.iconKey);
 
+    final isTarget = size == CategoryChipSize.target;
+
     return Material(
       color: colour.withValues(alpha: known == null ? 0.08 : 0.12),
       borderRadius: AppRadius.pill,
@@ -72,18 +91,21 @@ class CategoryChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: Gap.sm, vertical: 3),
+          padding: EdgeInsets.symmetric(
+            horizontal: isTarget ? Gap.lg : Gap.sm,
+            vertical: isTarget ? 12 : 4,
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 12, color: colour),
-              const SizedBox(width: 4),
+              Icon(icon, size: isTarget ? 20 : 13, color: colour),
+              SizedBox(width: isTarget ? Gap.sm : 4),
               Flexible(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.micro.copyWith(
+                  style: (isTarget ? AppText.sm : AppText.xs).copyWith(
                     fontWeight: FontWeight.w600,
                     color: colour,
                   ),
