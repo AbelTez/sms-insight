@@ -101,6 +101,15 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
       ).withConverter<ProviderConfidence>(
         $MessagesTable.$converterproviderConfidence,
       );
+  @override
+  late final GeneratedColumnWithTypeConverter<DateTime?, int> bodyDeletedAt =
+      GeneratedColumn<int>(
+        'body_deleted_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.int,
+        requiredDuringInsert: false,
+      ).withConverter<DateTime?>($MessagesTable.$converterbodyDeletedAtn);
   static const VerificationMeta _parserVersionMeta = const VerificationMeta(
     'parserVersion',
   );
@@ -145,6 +154,7 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
     processingStatus,
     source,
     providerConfidence,
+    bodyDeletedAt,
     parserVersion,
     fingerprint,
     createdAt,
@@ -263,6 +273,12 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
           data['${effectivePrefix}provider_confidence'],
         )!,
       ),
+      bodyDeletedAt: $MessagesTable.$converterbodyDeletedAtn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}body_deleted_at'],
+        ),
+      ),
       parserVersion: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}parser_version'],
@@ -305,6 +321,10 @@ class $MessagesTable extends Messages with TableInfo<$MessagesTable, Message> {
   $converterproviderConfidence = const EnumNameConverter<ProviderConfidence>(
     ProviderConfidence.values,
   );
+  static TypeConverter<DateTime, int> $converterbodyDeletedAt =
+      const DateTimeMillisConverter();
+  static TypeConverter<DateTime?, int?> $converterbodyDeletedAtn =
+      NullAwareTypeConverter.wrap($converterbodyDeletedAt);
   static TypeConverter<DateTime, int> $convertercreatedAt =
       const DateTimeMillisConverter();
 }
@@ -327,6 +347,19 @@ class Message extends DataClass implements Insertable<Message> {
   /// trusted.
   final MessageSource source;
   final ProviderConfidence providerConfidence;
+
+  /// When the user deleted the text of this message, if they did.
+  ///
+  /// The row survives its body. Two reasons, both of which a plain DELETE
+  /// would break: a transaction is anchored to the message it was read from,
+  /// and deleting the row would take the figure with it — which is exactly
+  /// what the user does not want when clearing out their inbox. And the
+  /// fingerprint here is what stops the same SMS being imported again from
+  /// the platform's staging queue; drop it and the message comes back.
+  ///
+  /// The body is emptied, so the storage it took is genuinely returned: the
+  /// text is almost all of a message row's weight.
+  final DateTime? bodyDeletedAt;
   final String? parserVersion;
 
   /// Unique: the same message must never be recorded twice.
@@ -343,6 +376,7 @@ class Message extends DataClass implements Insertable<Message> {
     required this.processingStatus,
     required this.source,
     required this.providerConfidence,
+    this.bodyDeletedAt,
     this.parserVersion,
     required this.fingerprint,
     required this.createdAt,
@@ -390,6 +424,11 @@ class Message extends DataClass implements Insertable<Message> {
         $MessagesTable.$converterproviderConfidence.toSql(providerConfidence),
       );
     }
+    if (!nullToAbsent || bodyDeletedAt != null) {
+      map['body_deleted_at'] = Variable<int>(
+        $MessagesTable.$converterbodyDeletedAtn.toSql(bodyDeletedAt),
+      );
+    }
     if (!nullToAbsent || parserVersion != null) {
       map['parser_version'] = Variable<String>(parserVersion);
     }
@@ -416,6 +455,9 @@ class Message extends DataClass implements Insertable<Message> {
       processingStatus: Value(processingStatus),
       source: Value(source),
       providerConfidence: Value(providerConfidence),
+      bodyDeletedAt: bodyDeletedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bodyDeletedAt),
       parserVersion: parserVersion == null && nullToAbsent
           ? const Value.absent()
           : Value(parserVersion),
@@ -452,6 +494,7 @@ class Message extends DataClass implements Insertable<Message> {
       providerConfidence: $MessagesTable.$converterproviderConfidence.fromJson(
         serializer.fromJson<String>(json['providerConfidence']),
       ),
+      bodyDeletedAt: serializer.fromJson<DateTime?>(json['bodyDeletedAt']),
       parserVersion: serializer.fromJson<String?>(json['parserVersion']),
       fingerprint: serializer.fromJson<String>(json['fingerprint']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
@@ -483,6 +526,7 @@ class Message extends DataClass implements Insertable<Message> {
       'providerConfidence': serializer.toJson<String>(
         $MessagesTable.$converterproviderConfidence.toJson(providerConfidence),
       ),
+      'bodyDeletedAt': serializer.toJson<DateTime?>(bodyDeletedAt),
       'parserVersion': serializer.toJson<String?>(parserVersion),
       'fingerprint': serializer.toJson<String>(fingerprint),
       'createdAt': serializer.toJson<DateTime>(createdAt),
@@ -500,6 +544,7 @@ class Message extends DataClass implements Insertable<Message> {
     ParseStatus? processingStatus,
     MessageSource? source,
     ProviderConfidence? providerConfidence,
+    Value<DateTime?> bodyDeletedAt = const Value.absent(),
     Value<String?> parserVersion = const Value.absent(),
     String? fingerprint,
     DateTime? createdAt,
@@ -514,6 +559,9 @@ class Message extends DataClass implements Insertable<Message> {
     processingStatus: processingStatus ?? this.processingStatus,
     source: source ?? this.source,
     providerConfidence: providerConfidence ?? this.providerConfidence,
+    bodyDeletedAt: bodyDeletedAt.present
+        ? bodyDeletedAt.value
+        : this.bodyDeletedAt,
     parserVersion: parserVersion.present
         ? parserVersion.value
         : this.parserVersion,
@@ -540,6 +588,9 @@ class Message extends DataClass implements Insertable<Message> {
       providerConfidence: data.providerConfidence.present
           ? data.providerConfidence.value
           : this.providerConfidence,
+      bodyDeletedAt: data.bodyDeletedAt.present
+          ? data.bodyDeletedAt.value
+          : this.bodyDeletedAt,
       parserVersion: data.parserVersion.present
           ? data.parserVersion.value
           : this.parserVersion,
@@ -563,6 +614,7 @@ class Message extends DataClass implements Insertable<Message> {
           ..write('processingStatus: $processingStatus, ')
           ..write('source: $source, ')
           ..write('providerConfidence: $providerConfidence, ')
+          ..write('bodyDeletedAt: $bodyDeletedAt, ')
           ..write('parserVersion: $parserVersion, ')
           ..write('fingerprint: $fingerprint, ')
           ..write('createdAt: $createdAt')
@@ -582,6 +634,7 @@ class Message extends DataClass implements Insertable<Message> {
     processingStatus,
     source,
     providerConfidence,
+    bodyDeletedAt,
     parserVersion,
     fingerprint,
     createdAt,
@@ -600,6 +653,7 @@ class Message extends DataClass implements Insertable<Message> {
           other.processingStatus == this.processingStatus &&
           other.source == this.source &&
           other.providerConfidence == this.providerConfidence &&
+          other.bodyDeletedAt == this.bodyDeletedAt &&
           other.parserVersion == this.parserVersion &&
           other.fingerprint == this.fingerprint &&
           other.createdAt == this.createdAt);
@@ -616,6 +670,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
   final Value<ParseStatus> processingStatus;
   final Value<MessageSource> source;
   final Value<ProviderConfidence> providerConfidence;
+  final Value<DateTime?> bodyDeletedAt;
   final Value<String?> parserVersion;
   final Value<String> fingerprint;
   final Value<DateTime> createdAt;
@@ -631,6 +686,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     this.processingStatus = const Value.absent(),
     this.source = const Value.absent(),
     this.providerConfidence = const Value.absent(),
+    this.bodyDeletedAt = const Value.absent(),
     this.parserVersion = const Value.absent(),
     this.fingerprint = const Value.absent(),
     this.createdAt = const Value.absent(),
@@ -647,6 +703,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     required ParseStatus processingStatus,
     required MessageSource source,
     required ProviderConfidence providerConfidence,
+    this.bodyDeletedAt = const Value.absent(),
     this.parserVersion = const Value.absent(),
     required String fingerprint,
     required DateTime createdAt,
@@ -673,6 +730,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Expression<String>? processingStatus,
     Expression<String>? source,
     Expression<String>? providerConfidence,
+    Expression<int>? bodyDeletedAt,
     Expression<String>? parserVersion,
     Expression<String>? fingerprint,
     Expression<int>? createdAt,
@@ -689,6 +747,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       if (processingStatus != null) 'processing_status': processingStatus,
       if (source != null) 'source': source,
       if (providerConfidence != null) 'provider_confidence': providerConfidence,
+      if (bodyDeletedAt != null) 'body_deleted_at': bodyDeletedAt,
       if (parserVersion != null) 'parser_version': parserVersion,
       if (fingerprint != null) 'fingerprint': fingerprint,
       if (createdAt != null) 'created_at': createdAt,
@@ -707,6 +766,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
     Value<ParseStatus>? processingStatus,
     Value<MessageSource>? source,
     Value<ProviderConfidence>? providerConfidence,
+    Value<DateTime?>? bodyDeletedAt,
     Value<String?>? parserVersion,
     Value<String>? fingerprint,
     Value<DateTime>? createdAt,
@@ -723,6 +783,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
       processingStatus: processingStatus ?? this.processingStatus,
       source: source ?? this.source,
       providerConfidence: providerConfidence ?? this.providerConfidence,
+      bodyDeletedAt: bodyDeletedAt ?? this.bodyDeletedAt,
       parserVersion: parserVersion ?? this.parserVersion,
       fingerprint: fingerprint ?? this.fingerprint,
       createdAt: createdAt ?? this.createdAt,
@@ -779,6 +840,11 @@ class MessagesCompanion extends UpdateCompanion<Message> {
         ),
       );
     }
+    if (bodyDeletedAt.present) {
+      map['body_deleted_at'] = Variable<int>(
+        $MessagesTable.$converterbodyDeletedAtn.toSql(bodyDeletedAt.value),
+      );
+    }
     if (parserVersion.present) {
       map['parser_version'] = Variable<String>(parserVersion.value);
     }
@@ -809,6 +875,7 @@ class MessagesCompanion extends UpdateCompanion<Message> {
           ..write('processingStatus: $processingStatus, ')
           ..write('source: $source, ')
           ..write('providerConfidence: $providerConfidence, ')
+          ..write('bodyDeletedAt: $bodyDeletedAt, ')
           ..write('parserVersion: $parserVersion, ')
           ..write('fingerprint: $fingerprint, ')
           ..write('createdAt: $createdAt, ')
@@ -6595,6 +6662,7 @@ typedef $$MessagesTableCreateCompanionBuilder = MessagesCompanion Function({
   required ParseStatus processingStatus,
   required MessageSource source,
   required ProviderConfidence providerConfidence,
+  Value<DateTime?> bodyDeletedAt,
   Value<String?> parserVersion,
   required String fingerprint,
   required DateTime createdAt,
@@ -6611,6 +6679,7 @@ typedef $$MessagesTableUpdateCompanionBuilder = MessagesCompanion Function({
   Value<ParseStatus> processingStatus,
   Value<MessageSource> source,
   Value<ProviderConfidence> providerConfidence,
+  Value<DateTime?> bodyDeletedAt,
   Value<String?> parserVersion,
   Value<String> fingerprint,
   Value<DateTime> createdAt,
@@ -6762,6 +6831,12 @@ class $$MessagesTableFilterComposer
     column: $table.providerConfidence,
     builder: (column) => ColumnWithTypeConverterFilters(column),
   );
+
+  ColumnWithTypeConverterFilters<DateTime?, DateTime, int> get bodyDeletedAt =>
+      $composableBuilder(
+        column: $table.bodyDeletedAt,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
 
   ColumnFilters<String> get parserVersion => $composableBuilder(
     column: $table.parserVersion,
@@ -6939,6 +7014,11 @@ class $$MessagesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get bodyDeletedAt => $composableBuilder(
+    column: $table.bodyDeletedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<String> get parserVersion => $composableBuilder(
     column: $table.parserVersion,
     builder: (column) => ColumnOrderings(column),
@@ -7005,6 +7085,12 @@ class $$MessagesTableAnnotationComposer
     column: $table.providerConfidence,
     builder: (column) => column,
   );
+
+  GeneratedColumnWithTypeConverter<DateTime?, int> get bodyDeletedAt =>
+      $composableBuilder(
+        column: $table.bodyDeletedAt,
+        builder: (column) => column,
+      );
 
   GeneratedColumn<String> get parserVersion => $composableBuilder(
     column: $table.parserVersion,
@@ -7164,6 +7250,7 @@ class $$MessagesTableTableManager
                 Value<MessageSource> source = const Value.absent(),
                 Value<ProviderConfidence> providerConfidence =
                     const Value.absent(),
+                Value<DateTime?> bodyDeletedAt = const Value.absent(),
                 Value<String?> parserVersion = const Value.absent(),
                 Value<String> fingerprint = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
@@ -7179,6 +7266,7 @@ class $$MessagesTableTableManager
                 processingStatus: processingStatus,
                 source: source,
                 providerConfidence: providerConfidence,
+                bodyDeletedAt: bodyDeletedAt,
                 parserVersion: parserVersion,
                 fingerprint: fingerprint,
                 createdAt: createdAt,
@@ -7196,6 +7284,7 @@ class $$MessagesTableTableManager
                 required ParseStatus processingStatus,
                 required MessageSource source,
                 required ProviderConfidence providerConfidence,
+                Value<DateTime?> bodyDeletedAt = const Value.absent(),
                 Value<String?> parserVersion = const Value.absent(),
                 required String fingerprint,
                 required DateTime createdAt,
@@ -7211,6 +7300,7 @@ class $$MessagesTableTableManager
                 processingStatus: processingStatus,
                 source: source,
                 providerConfidence: providerConfidence,
+                bodyDeletedAt: bodyDeletedAt,
                 parserVersion: parserVersion,
                 fingerprint: fingerprint,
                 createdAt: createdAt,

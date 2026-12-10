@@ -21,6 +21,10 @@ class MessageRepository {
 
   Stream<List<MessageView>> watchMessages({bool? recognizedOnly}) {
     final query = _db.select(_db.messages)
+      // Deleted messages are gone from the archive. The row remains, holding
+      // the fingerprint that stops the SMS being imported again and the
+      // anchor its transaction hangs on, but there is nothing left to read.
+      ..where((row) => row.bodyDeletedAt.isNull())
       ..orderBy([(row) => drift.OrderingTerm.desc(row.receivedAt)])
       ..limit(maxRows);
 
@@ -35,6 +39,42 @@ class MessageRepository {
     }
 
     return query.watch().map((rows) => rows.map(_toView).toList());
+  }
+
+  /// Deletes the text of these messages, keeping what they are evidence for.
+  ///
+  /// A plain DELETE would cascade to the transactions read from them, which
+  /// is the opposite of what someone clearing out their inbox wants, and it
+  /// would drop the fingerprint that stops the same SMS arriving again.
+  /// Emptying the body returns the storage — the text is almost all of a
+  /// row's weight — and leaves the figures standing.
+  Future<int> forget(Iterable<String> ids, {DateTime? now}) {
+    final targets = ids.toList();
+    if (targets.isEmpty) return Future.value(0);
+
+    return (_db.update(_db.messages)
+          ..where((row) => row.id.isIn(targets) & row.bodyDeletedAt.isNull()))
+        .write(
+          MessagesCompanion(
+            body: const drift.Value(''),
+            bodyDeletedAt: drift.Value(now ?? DateTime.now()),
+          ),
+        );
+  }
+
+  /// What the archive is holding, for a settings screen that would otherwise
+  /// ask the user to confirm deleting an unknown quantity.
+  Future<ArchiveSize> measure() async {
+    final row = await _db.customSelect(
+      'SELECT COUNT(*) AS kept, COALESCE(SUM(LENGTH(body)), 0) AS bytes '
+      'FROM messages WHERE body_deleted_at IS NULL',
+      readsFrom: {_db.messages},
+    ).getSingle();
+
+    return ArchiveSize(
+      messageCount: row.read<int>('kept'),
+      bodyBytes: row.read<int>('bytes'),
+    );
   }
 
   static MessageView _toView(Message message) {
@@ -71,4 +111,15 @@ class MessageRepository {
       body: message.body,
     );
   }
+}
+
+/// How much the stored messages weigh.
+class ArchiveSize {
+  const ArchiveSize({required this.messageCount, required this.bodyBytes});
+
+  final int messageCount;
+
+  /// The text itself. The rest of a row is a few short fields and is not
+  /// worth presenting as though the user could do something about it.
+  final int bodyBytes;
 }

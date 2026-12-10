@@ -36,6 +36,20 @@ class Messages extends Table {
   TextColumn get source => textEnum<MessageSource>()();
   TextColumn get providerConfidence => textEnum<ProviderConfidence>()();
 
+  /// When the user deleted the text of this message, if they did.
+  ///
+  /// The row survives its body. Two reasons, both of which a plain DELETE
+  /// would break: a transaction is anchored to the message it was read from,
+  /// and deleting the row would take the figure with it — which is exactly
+  /// what the user does not want when clearing out their inbox. And the
+  /// fingerprint here is what stops the same SMS being imported again from
+  /// the platform's staging queue; drop it and the message comes back.
+  ///
+  /// The body is emptied, so the storage it took is genuinely returned: the
+  /// text is almost all of a message row's weight.
+  IntColumn get bodyDeletedAt =>
+      integer().map(const DateTimeMillisConverter()).nullable()();
+
   TextColumn get parserVersion => text().nullable()();
 
   /// Unique: the same message must never be recorded twice.

@@ -219,8 +219,15 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
           child: OutlineAction(
             icon: AppIcons.sourceMessage,
-            label: '${_showSms ? 'Hide' : 'View'} original SMS',
-            onPressed: () => setState(() => _showSms = !_showSms),
+            label: tx.rawSms.isEmpty
+                ? 'Original SMS was deleted'
+                : '${_showSms ? 'Hide' : 'View'} original SMS',
+            // Said plainly rather than shown as an empty panel: the figures
+            // on this screen were read from a message that is no longer
+            // there to check them against, and that is worth knowing.
+            onPressed: tx.rawSms.isEmpty
+                ? null
+                : () => setState(() => _showSms = !_showSms),
             trailing: Icon(
               _showSms ? Icons.expand_less_rounded : AppIcons.forward,
               size: 18,
@@ -228,7 +235,7 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
             ),
           ),
         ),
-        if (_showSms)
+        if (_showSms && tx.rawSms.isNotEmpty)
           Padding(
             padding: const EdgeInsets.only(
               left: Gap.screen,

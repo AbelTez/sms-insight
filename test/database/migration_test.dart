@@ -3,6 +3,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sms_insight/core/database/app_database.dart';
 import 'package:sms_insight/features/categories/data/category_repository.dart';
+import 'package:sms_insight/features/messages/data/message_repository.dart';
 import 'package:sms_insight/features/notifications/data/preferences_repository.dart';
 import 'package:sms_insight/features/notifications/domain/notification_preferences.dart';
 import 'package:sms_insight/features/onboarding/data/user_profile_repository.dart';
@@ -123,13 +124,42 @@ void main() {
             );
           }
 
+          if (version >= 8) {
+            raw.execute('''
+              CREATE TABLE categories (
+                id TEXT NOT NULL PRIMARY KEY,
+                name TEXT NOT NULL,
+                kind TEXT NOT NULL,
+                icon_key TEXT NOT NULL,
+                color_value INTEGER NOT NULL,
+                is_built_in INTEGER NOT NULL DEFAULT 0,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL
+              )
+            ''');
+            raw.execute('''
+              CREATE TABLE category_rules (
+                id TEXT NOT NULL PRIMARY KEY,
+                match_key TEXT NOT NULL,
+                category_id TEXT NOT NULL REFERENCES categories (id),
+                created_at INTEGER NOT NULL
+              )
+            ''');
+            raw.execute(
+              'CREATE UNIQUE INDEX idx_category_rules_match '
+              'ON category_rules (match_key)',
+            );
+            raw.execute('ALTER TABLE transactions ADD COLUMN category_id TEXT NULL');
+            raw.execute('ALTER TABLE transactions ADD COLUMN remark TEXT NULL');
+          }
+
           raw.execute('PRAGMA user_version = $version');
         },
       ),
     );
   }
 
-  for (final from in [1, 2, 3, 4, 5, 6, 7]) {
+  for (final from in [1, 2, 3, 4, 5, 6, 7, 8]) {
     test('upgrades from version $from and stays usable', () async {
       final db = openAt(from);
       addTearDown(db.close);
@@ -169,6 +199,11 @@ void main() {
         const TransactionsCompanion(remark: Value('school fee')),
       );
       expect((await db.select(db.transactions).getSingle()).remark, 'school fee');
+
+      // Added in 9: deleting a message keeps the row and its transaction.
+      expect(await MessageRepository(db).forget(['m1']), 1);
+      expect(await MessageRepository(db).watchMessages().first, isEmpty);
+      expect(await db.select(db.transactions).get(), hasLength(1));
     });
   }
 }

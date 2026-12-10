@@ -116,7 +116,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 8;
+  int get schemaVersion => 9;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -160,6 +160,9 @@ class AppDatabase extends _$AppDatabase {
         // only ever seen by users who already had the app.
         await _createIndexIfMissing(m, idxCategoryRulesMatch);
         await _createIndexIfMissing(m, idxTransactionsCategory);
+      }
+      if (from < 9) {
+        await _addColumnIfMissing(m, messages, messages.bodyDeletedAt);
       }
     },
     beforeOpen: (details) async {

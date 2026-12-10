@@ -23,17 +23,24 @@ class DataManagementRepository {
 
   /// Row counts, so the UI can say what is about to be deleted instead of
   /// asking the user to confirm an unknown.
+  /// Counted by the database rather than by reading every row into memory
+  /// and asking how long the list is — which is what this did, on a screen
+  /// whose whole purpose is to say how much there is.
   Future<StoredDataSummary> summarise() async {
-    final messages = await _db.select(_db.messages).get();
-    final transactions = await _db.select(_db.transactions).get();
-    final balances = await _db.select(_db.packageBalances).get();
-    final alerts = await _db.select(_db.alerts).get();
+    final row = await _db.customSelect(
+      'SELECT '
+      '(SELECT COUNT(*) FROM messages) AS messages, '
+      '(SELECT COUNT(*) FROM transactions) AS transactions, '
+      '(SELECT COUNT(*) FROM package_balances) AS balances, '
+      '(SELECT COUNT(*) FROM alerts) AS alerts',
+      readsFrom: {_db.messages, _db.transactions, _db.packageBalances, _db.alerts},
+    ).getSingle();
 
     return StoredDataSummary(
-      messageCount: messages.length,
-      transactionCount: transactions.length,
-      balanceCount: balances.length,
-      alertCount: alerts.length,
+      messageCount: row.read<int>('messages'),
+      transactionCount: row.read<int>('transactions'),
+      balanceCount: row.read<int>('balances'),
+      alertCount: row.read<int>('alerts'),
     );
   }
 }
