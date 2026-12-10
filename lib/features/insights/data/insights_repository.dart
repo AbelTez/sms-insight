@@ -31,6 +31,12 @@ class InsightsRepository {
         _db.messages,
         _db.messages.id.equalsExp(_db.transactions.messageId),
       ),
+      // Outer, because most transactions have no category until somebody
+      // files them, and those are the ones worth counting.
+      drift.leftOuterJoin(
+        _db.categories,
+        _db.categories.id.equalsExp(_db.transactions.categoryId),
+      ),
     ])..where(
       occurredAt.isBetweenValues(
         previousStart.toUtc().millisecondsSinceEpoch,
@@ -44,9 +50,15 @@ class InsightsRepository {
       var previousReceived = 0.0;
       var sawPrevious = false;
 
+      // Spending per category, this month and last, accumulated in one pass
+      // over rows that were read for the totals anyway.
+      final byCategory = <String?, _CategoryTally>{};
+      final previousByCategory = <String?, double>{};
+
       for (final row in rows) {
         final transaction = row.readTable(_db.transactions);
         final message = row.readTable(_db.messages);
+        final category = row.readTableOrNull(_db.categories);
         // The same fallback the lists use, so a transaction appears in the
         // month the user sees it dated.
         final at = (transaction.transactionAt ?? message.receivedAt).toLocal();
@@ -62,12 +74,28 @@ class InsightsRepository {
 
         if (!at.isBefore(start) && at.isBefore(end)) {
           inMonth.add(movement);
+          if (!movement.isIncoming) {
+            final key = category?.id;
+            final tally = byCategory[key];
+            byCategory[key] = _CategoryTally(
+              name: category?.name ?? 'Uncategorised',
+              colorValue: category?.colorValue ?? _uncategorisedColor,
+              iconKey: category?.iconKey ?? 'other',
+              spent: (tally?.spent ?? 0) + movement.amount,
+              count: (tally?.count ?? 0) + 1,
+            );
+          }
         } else if (!at.isBefore(previousStart) && at.isBefore(start)) {
           sawPrevious = true;
           if (movement.isIncoming) {
             previousReceived += movement.amount;
           } else {
             previousSent += movement.amount;
+            previousByCategory.update(
+              category?.id,
+              (total) => total + movement.amount,
+              ifAbsent: () => movement.amount,
+            );
           }
         }
       }
@@ -77,8 +105,40 @@ class InsightsRepository {
         movements: inMonth,
         previousSent: sawPrevious ? previousSent : null,
         previousReceived: sawPrevious ? previousReceived : null,
+        categories: _rankCategories(
+          byCategory,
+          previousByCategory,
+          // Null when there is no earlier month to read, which the UI has to
+          // tell apart from a category that simply spent nothing then.
+          hasPrevious: sawPrevious,
+        ),
       );
     });
+  }
+
+  /// Grey, and not from the palette: uncategorised is the absence of a
+  /// category rather than one more colour competing with the real ones.
+  static const int _uncategorisedColor = 0xFF8C9A9B;
+
+  static List<CategorySpend> _rankCategories(
+    Map<String?, _CategoryTally> current,
+    Map<String?, double> previous, {
+    required bool hasPrevious,
+  }) {
+    final ranked = [
+      for (final entry in current.entries)
+        CategorySpend(
+          categoryId: entry.key,
+          name: entry.value.name,
+          colorValue: entry.value.colorValue,
+          iconKey: entry.value.iconKey,
+          spent: entry.value.spent,
+          count: entry.value.count,
+          previousSpent: hasPrevious ? (previous[entry.key] ?? 0) : null,
+        ),
+    ]..sort((a, b) => b.spent.compareTo(a.spent));
+
+    return ranked;
   }
 
   static MonthlyInsights _summarise({
@@ -86,6 +146,7 @@ class InsightsRepository {
     required List<_Movement> movements,
     required double? previousSent,
     required double? previousReceived,
+    List<CategorySpend> categories = const [],
   }) {
     var received = 0.0;
     var sent = 0.0;
@@ -137,6 +198,7 @@ class InsightsRepository {
       month: month,
       received: received,
       sent: sent,
+      categories: categories,
       transactionCount: movements.length,
       counterparties: counterparties,
       providers: providers,
@@ -181,4 +243,21 @@ class _Movement {
   final bool isIncoming;
   final String? counterparty;
   final ProviderType provider;
+}
+
+/// Running totals for one category while the month is being read.
+class _CategoryTally {
+  const _CategoryTally({
+    required this.name,
+    required this.colorValue,
+    required this.iconKey,
+    required this.spent,
+    required this.count,
+  });
+
+  final String name;
+  final int colorValue;
+  final String iconKey;
+  final double spent;
+  final int count;
 }

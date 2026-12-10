@@ -9,6 +9,7 @@ import '../../../shared/theme/app_typography.dart';
 import '../../../shared/widgets/app_card.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/screen_header.dart';
+import '../../categories/presentation/category_visuals.dart';
 import '../domain/monthly_insights.dart';
 
 /// Where the month's money went.
@@ -182,6 +183,39 @@ class _Body extends StatelessWidget {
                 '${formatEtb(largest.total)} '
                 '${largest.received > 0 ? 'from' : 'to'} ${largest.name}.',
           ),
+        ],
+        // Before who the money went to: the question is what it was spent
+        // on, and a name answers that only when you already remember who
+        // the name is.
+        if (insights.categories.isNotEmpty) ...[
+          const SectionTitle(title: 'What it went on'),
+          AppCard.flush(
+            margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
+            child: DividedColumn(
+              children: [
+                for (final category in insights.categories)
+                  _CategoryRow(category: category, monthTotal: insights.sent),
+              ],
+            ),
+          ),
+          if (insights.uncategorisedShare > 0.2)
+            Padding(
+              padding: const EdgeInsets.only(
+                left: Gap.screen,
+                right: Gap.screen,
+                top: Gap.sm,
+              ),
+              child: Text(
+                '${(insights.uncategorisedShare * 100).round()}% of this '
+                'month has not been filed yet, so the shares above describe '
+                'only part of it. Long press a transaction to say what it '
+                'was for.',
+                style: AppText.xs.copyWith(
+                  height: 1.5,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ),
         ],
         if (insights.counterparties.isNotEmpty) ...[
           const SectionTitle(title: 'Who you dealt with'),
@@ -361,6 +395,106 @@ class _BreakdownRow extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One category's line in the month's breakdown.
+///
+/// Carries its share of the month and its movement against last month,
+/// because a figure on its own answers nothing: 1,200 birr on transport is
+/// only worth reading next to what it usually is.
+class _CategoryRow extends StatelessWidget {
+  const _CategoryRow({required this.category, required this.monthTotal});
+
+  final CategorySpend category;
+  final double monthTotal;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = theme.tokens;
+    final colour = Color(category.colorValue);
+    final share = monthTotal <= 0 ? 0.0 : category.spent / monthTotal;
+    final change = category.change;
+
+    final (String? note, Color noteColour) = switch (change) {
+      null when category.isNew => ('New this month', theme.colorScheme.onSurfaceVariant),
+      null => (null, theme.colorScheme.onSurfaceVariant),
+      final value when value > 0.01 => (
+        'Up ${(value * 100).round()}%',
+        tokens.danger,
+      ),
+      final value when value < -0.01 => (
+        'Down ${(value.abs() * 100).round()}%',
+        tokens.success,
+      ),
+      _ => ('About the same', theme.colorScheme.onSurfaceVariant),
+    };
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(iconForCategory(category.iconKey), size: 16, color: colour),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text(
+                  category.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.sm.copyWith(
+                    fontWeight: FontWeight.w600,
+                    fontStyle: category.isUncategorised
+                        ? FontStyle.italic
+                        : FontStyle.normal,
+                    color: theme.colorScheme.onSurface,
+                  ),
+                ),
+              ),
+              Text(
+                formatEtb(category.spent),
+                style: AppText.number(14, color: theme.colorScheme.onSurface),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: AppRadius.pill,
+            child: LinearProgressIndicator(
+              value: share.clamp(0, 1),
+              minHeight: 5,
+              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              valueColor: AlwaysStoppedAnimation(colour),
+            ),
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Text(
+                '${(share * 100).round()}% · ${category.count} transaction'
+                '${category.count == 1 ? '' : 's'}',
+                style: AppText.micro.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              if (note != null) ...[
+                const Spacer(),
+                Text(
+                  note,
+                  style: AppText.micro.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: noteColour,
+                  ),
+                ),
+              ],
             ],
           ),
         ],
