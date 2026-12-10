@@ -317,7 +317,7 @@ void main() {
 
       await tester.tap(tab('Alerts'));
       await pumpFrames(tester);
-      expect(find.text('Mark all read'), findsOneWidget);
+      expect(find.text('Clear all'), findsOneWidget);
 
       await tester.tap(tab('Settings'));
       await pumpFrames(tester);
@@ -361,7 +361,7 @@ void main() {
   
       await tester.tap(tab('Alerts'));
       await pumpFrames(tester);
-      await tester.tap(find.text('Mark all read'));
+      await tester.tap(find.text('Clear all'));
       await pumpFrames(tester);
 
       expect(find.byType(Badge), findsNothing);

@@ -9,24 +9,23 @@ import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
 import '../../../shared/widgets/app_card.dart';
-import '../../../shared/widgets/filter_chip_row.dart';
 import '../../../shared/widgets/screen_header.dart';
 import '../../../shared/widgets/status_pill.dart';
 import 'models/alert_view.dart';
 
-enum _AlertFilter {
-  all('All'),
-  unread('Unread');
-
-  const _AlertFilter(this.label);
-
-  final String label;
-}
-
 /// In-app alert centre.
 ///
-/// Read state is written straight to the database, so it survives restarts
-/// and stays consistent with the unread badge on the tab bar.
+/// An inbox rather than a log: reading an alert takes it off the list. What
+/// is left is what still needs attention, which is the only reason to open
+/// this screen, and it means the badge on the tab is exactly the length of
+/// what is shown here.
+///
+/// The rows themselves are kept. The sweeps that raise expiry and budget
+/// warnings avoid repeating themselves by checking for an alert with the
+/// same id, so deleting a read one would bring the same warning back on the
+/// next launch, and the next.
+///
+/// Read state is written straight to the database, so it survives restarts.
 class AlertsScreen extends ConsumerStatefulWidget {
   const AlertsScreen({super.key});
 
@@ -35,14 +34,55 @@ class AlertsScreen extends ConsumerStatefulWidget {
 }
 
 class _AlertsScreenState extends ConsumerState<AlertsScreen> {
-  _AlertFilter _filter = _AlertFilter.all;
+  /// Marks one alert read, and offers to put it back.
+  ///
+  /// Reading an alert removes it from the list, so a mistaken tap loses
+  /// something. Undo costs one line and makes the gesture safe to use.
+  Future<void> _dismiss(String id) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final repository = ref.read(alertRepositoryProvider);
+    await repository.setRead(id, isRead: true);
+
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: const Text('Marked as read.'),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => repository.restoreUnread([id]),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _dismissAll() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final repository = ref.read(alertRepositoryProvider);
+    final cleared = await repository.markAllRead();
+    if (cleared.isEmpty) return;
+
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          cleared.length == 1
+              ? 'Marked as read.'
+              : '${cleared.length} marked as read.',
+        ),
+        action: SnackBarAction(
+          label: 'Undo',
+          onPressed: () => repository.restoreUnread(cleared),
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final repository = ref.read(alertRepositoryProvider);
     final unreadCount = ref.watch(unreadAlertCountProvider).value ?? 0;
-    final alerts = ref.watch(alertsProvider(_filter == _AlertFilter.unread));
+    // Unread only: this is a list of what still needs attention.
+    final alerts = ref.watch(alertsProvider(true));
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -50,9 +90,9 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
         ScreenHeader(
           title: 'Alerts',
           trailing: TextButton(
-            onPressed: unreadCount == 0 ? null : repository.markAllRead,
+            onPressed: unreadCount == 0 ? null : _dismissAll,
             child: Text(
-              'Mark all read',
+              'Clear all',
               style: AppText.xs.copyWith(
                 fontWeight: FontWeight.w600,
                 color: unreadCount == 0
@@ -62,29 +102,19 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
             ),
           ),
         ),
-        FilterChipRow<_AlertFilter>(
-          options: _AlertFilter.values,
-          selected: _filter,
-          onSelected: (value) => setState(() => _filter = value),
-          labelOf: (value) => value.label,
-          badgeOf: (value) =>
-              value == _AlertFilter.unread ? unreadCount.toString() : null,
-        ),
-        const SizedBox(height: Gap.md),
+        const SizedBox(height: Gap.sm),
         AsyncView(
           value: alerts,
           builder: (visible) => Column(
             children: [
               if (visible.isEmpty)
-                EmptyState(
+                const EmptyState(
                   icon: AppIcons.alerts,
-                  title: _filter == _AlertFilter.unread
-                      ? "You're all caught up"
-                      : 'No alerts yet',
-                  message: _filter == _AlertFilter.unread
-                      ? 'Nothing unread.'
-                      : 'Transactions, expiring packages and security notices '
-                            'appear here once messages are received.',
+                  title: "You're all caught up",
+                  message:
+                      'Transactions, expiring packages, spending '
+                      'warnings and security notices appear here. Reading '
+                      'one takes it off the list.',
                 )
               else
                 for (final alert in visible)
@@ -96,7 +126,7 @@ class _AlertsScreenState extends ConsumerState<AlertsScreen> {
                     ),
                     child: _AlertCard(
                       alert: alert,
-                      onTap: () => repository.setRead(alert.id, isRead: !alert.isRead),
+                      onTap: () => _dismiss(alert.id),
                     ),
                   ),
             ],
@@ -119,69 +149,60 @@ class _AlertCard extends StatelessWidget {
     final tokens = theme.tokens;
 
     final (icon, foreground, background) = switch (alert.severity) {
-      AlertSeverity.critical => (AppIcons.critical, tokens.danger, tokens.dangerSoft),
-      AlertSeverity.warning => (AppIcons.warning, tokens.warning, tokens.warningSoft),
+      AlertSeverity.critical => (
+        AppIcons.critical,
+        tokens.danger,
+        tokens.dangerSoft,
+      ),
+      AlertSeverity.warning => (
+        AppIcons.warning,
+        tokens.warning,
+        tokens.warningSoft,
+      ),
       AlertSeverity.info => (AppIcons.info, tokens.success, tokens.successSoft),
     };
 
-    return Opacity(
-      opacity: alert.isRead ? 0.7 : 1,
-      child: AppCard(
-        onTap: onTap,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            IconTile(icon: icon, foreground: foreground, background: background),
-            const SizedBox(width: Gap.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          alert.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppText.sm.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: theme.colorScheme.onSurface,
-                          ),
-                        ),
-                      ),
-                      if (!alert.isRead)
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.only(left: Gap.sm),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: theme.colorScheme.primary,
-                          ),
-                        ),
-                    ],
+    return AppCard(
+      onTap: onTap,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          IconTile(icon: icon, foreground: foreground, background: background),
+          const SizedBox(width: Gap.md),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  alert.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.sm.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: theme.colorScheme.onSurface,
                   ),
-                  Text(
-                    alert.body,
-                    style: AppText.xs.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+                Text(
+                  alert.body,
+                  style: AppText.xs.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                  const SizedBox(height: Gap.xs),
-                  Text(
-                    '${alert.severity.label.toUpperCase()} · '
-                    '${formatSmsDate(alert.createdAt)}',
-                    style: AppText.micro.copyWith(
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.6,
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
+                ),
+                const SizedBox(height: Gap.xs),
+                Text(
+                  '${alert.severity.label.toUpperCase()} · '
+                  '${formatSmsDate(alert.createdAt)}',
+                  style: AppText.micro.copyWith(
+                    fontWeight: FontWeight.w600,
+                    letterSpacing: 0.6,
+                    color: theme.colorScheme.onSurfaceVariant,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
