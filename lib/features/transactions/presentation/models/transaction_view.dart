@@ -39,6 +39,8 @@ class TransactionView {
     required this.reference,
     required this.parseState,
     required this.rawSms,
+    this.categoryId,
+    this.remark,
     this.counterparty,
     this.counterpartyPhone,
     this.senderAddress,
@@ -56,6 +58,15 @@ class TransactionView {
   final String reference;
   final ParseState parseState;
   final String rawSms;
+
+  /// What the user filed this under, or null while nobody has said. Null is
+  /// a state the UI shows rather than hides: an uncategorised transaction is
+  /// one the month's breakdown cannot account for.
+  final String? categoryId;
+
+  /// The note the user attached when they made the transfer, where the
+  /// provider echoed it back.
+  final String? remark;
 
   /// Null when the message named no counterparty. The UI shows a neutral
   /// fallback instead of inventing one.

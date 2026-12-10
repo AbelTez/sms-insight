@@ -16,6 +16,27 @@ import 'package:sms_insight/shared/widgets/detail_row.dart';
 import '../support/harness.dart';
 
 void main() {
+  // The screen reads the category list while building, so every test needs
+  // a database even when it never writes to one.
+  late AppDatabase screenDb;
+
+  setUp(() => screenDb = AppDatabase.withExecutor(NativeDatabase.memory()));
+  tearDown(() => screenDb.close());
+
+  /// Pumps the screen, and arranges for it to be taken down again: it reads
+  /// the category list, and a live stream subscription outlives the test.
+  Future<void> pumpDetail(WidgetTester tester, TransactionView transaction) async {
+    await usePhoneSurface(tester);
+    await tester.pumpWidget(
+      wrapScreen(
+        TransactionDetailScreen(transaction: transaction),
+        database: screenDb,
+      ),
+    );
+    unmountAfterTest(tester);
+    await pumpFrames(tester);
+  }
+
   /// Received, fully stated.
   TransactionView received() => TransactionView(
     id: 't1',
@@ -77,8 +98,7 @@ void main() {
   );
 
   testWidgets('shows fields the message never stated as "Not stated"', (tester) async {
-    await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: bare())));
+    await pumpDetail(tester, bare());
 
     expect(find.text('Service fee'), findsOneWidget);
     expect(find.text('VAT'), findsOneWidget);
@@ -87,40 +107,35 @@ void main() {
   });
 
   testWidgets('omits the total when no fee was stated', (tester) async {
-    await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: bare())));
+    await pumpDetail(tester, bare());
 
     expect(find.text('Total debited'), findsNothing);
   });
 
   testWidgets('totals an outgoing transfer from its stated components', (tester) async {
-    await usePhoneSurface(tester);
     // 1,200.00 transferred + 5.00 fee + 0.75 VAT.
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: sentWithCharges())));
+    await pumpDetail(tester, sentWithCharges());
 
     expect(find.text('Total debited'), findsOneWidget);
     expect(find.text('1,205.75 ETB'), findsOneWidget);
   });
 
   testWidgets('never totals an incoming transfer', (tester) async {
-    await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: received())));
+    await pumpDetail(tester, received());
 
     expect(find.text('Total debited'), findsNothing);
     expect(find.textContaining('+4,500.00'), findsOneWidget);
   });
 
   testWidgets('names no counterparty when the message named none', (tester) async {
-    await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: unnamedDebit())));
+    await pumpDetail(tester, unnamedDebit());
 
     expect(find.text('Unknown counterparty'), findsWidgets);
     expect(find.text('Partially parsed'), findsOneWidget);
   });
 
   testWidgets('shows the address the message came from, once asked', (tester) async {
-    await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: received())));
+    await pumpDetail(tester, received());
 
     // The one field not read out of the message body, so it is the evidence
     // behind the record — but covered until the user asks, like every other
@@ -140,8 +155,7 @@ void main() {
   });
 
   testWidgets('revealing one number leaves the others covered', (tester) async {
-    await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: received())));
+    await pumpDetail(tester, received());
 
     final senderRow = find.byWidgetPredicate(
       (widget) => widget is DetailRow && widget.label == 'Sent from',
@@ -157,16 +171,14 @@ void main() {
   });
 
   testWidgets('says so when a record has no sender address', (tester) async {
-    await usePhoneSurface(tester);
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: bare())));
+    await pumpDetail(tester, bare());
 
     expect(find.text('No address'), findsOneWidget);
   });
 
   testWidgets('reveals the original SMS on demand', (tester) async {
-    await usePhoneSurface(tester);
     final transaction = received();
-    await tester.pumpWidget(wrapScreen(TransactionDetailScreen(transaction: transaction)));
+    await pumpDetail(tester, transaction);
 
     expect(find.text(transaction.rawSms), findsNothing);
 
@@ -177,16 +189,14 @@ void main() {
   });
 
   group('deleting it', () {
-    late AppDatabase db;
-
-    setUp(() => db = AppDatabase.withExecutor(NativeDatabase.memory()));
-    tearDown(() => db.close());
-
+    // The file's database is used throughout, not a second one: two
+    // AppDatabase instances in the same test are two different databases,
+    // and the screen reads from whichever the scope was given.
     /// The row the screen's fixture stands for, so a delete has something
     /// real to remove.
     Future<void> store() async {
       final at = DateTime.utc(2026, 11, 23, 9, 42);
-      await db.into(db.messages).insert(
+      await screenDb.into(screenDb.messages).insert(
         MessagesCompanion.insert(
           id: 'm1',
           body: 'Dear Customer, You have received ETB 4,500.00.',
@@ -201,7 +211,7 @@ void main() {
           createdAt: at,
         ),
       );
-      await db.into(db.transactions).insert(
+      await screenDb.into(screenDb.transactions).insert(
         TransactionsCompanion.insert(
           id: 't1',
           messageId: 'm1',
@@ -214,11 +224,11 @@ void main() {
       );
     }
 
-    Future<void> pumpDetail(WidgetTester tester, {VoidCallback? onBack}) async {
+    Future<void> pumpDetailWith(WidgetTester tester, {VoidCallback? onBack}) async {
       await usePhoneSurface(tester);
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [appDatabaseProvider.overrideWithValue(db)],
+          overrides: [appDatabaseProvider.overrideWithValue(screenDb)],
           child: MaterialApp(
             home: Scaffold(
               body: TransactionDetailScreen(
@@ -229,12 +239,13 @@ void main() {
           ),
         ),
       );
+      unmountAfterTest(tester);
       await pumpFrames(tester);
     }
 
     testWidgets('is offered on the screen', (tester) async {
       await store();
-      await pumpDetail(tester);
+      await pumpDetailWith(tester);
 
       await tester.scrollUntilVisible(
         find.text('Delete this transaction'),
@@ -245,7 +256,7 @@ void main() {
 
     testWidgets('asks first, and keeps it when declined', (tester) async {
       await store();
-      await pumpDetail(tester);
+      await pumpDetailWith(tester);
 
       await tester.scrollUntilVisible(find.text('Delete this transaction'), 200);
       await tester.tap(find.text('Delete this transaction'));
@@ -255,13 +266,13 @@ void main() {
       await tester.tap(find.text('Keep it'));
       await pumpFrames(tester);
 
-      expect(await db.select(db.transactions).get(), hasLength(1));
+      expect(await screenDb.select(screenDb.transactions).get(), hasLength(1));
     });
 
     testWidgets('removes the row and leaves the message', (tester) async {
       await store();
       var wentBack = false;
-      await pumpDetail(tester, onBack: () => wentBack = true);
+      await pumpDetailWith(tester, onBack: () => wentBack = true);
 
       await tester.scrollUntilVisible(find.text('Delete this transaction'), 200);
       await tester.tap(find.text('Delete this transaction'));
@@ -269,9 +280,9 @@ void main() {
       await tester.tap(find.text('Delete'));
       await pumpFrames(tester);
 
-      expect(await db.select(db.transactions).get(), isEmpty);
+      expect(await screenDb.select(screenDb.transactions).get(), isEmpty);
       // The archive keeps what the provider sent.
-      expect(await db.select(db.messages).get(), hasLength(1));
+      expect(await screenDb.select(screenDb.messages).get(), hasLength(1));
       // And the screen, now showing something that does not exist, is left.
       expect(wentBack, isTrue);
     });

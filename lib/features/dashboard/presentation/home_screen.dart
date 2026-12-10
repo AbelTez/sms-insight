@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/state/app_providers.dart';
+import '../../categories/presentation/transaction_actions_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../ingestion/domain/sms_gateway.dart';
 import '../../transactions/data/transaction_repository.dart';
@@ -265,6 +266,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         transaction: tx,
                         hideAmount: hidden,
                         onTap: () => widget.onOpenTransaction(tx),
+                        onLongPress: () =>
+                            showTransactionActions(context, ref, tx),
                       ),
                   ],
                 ),

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../../core/database/app_database.dart';
 import '../../../../core/formatting/formatters.dart';
+import '../../../categories/presentation/category_visuals.dart';
 import '../../../../shared/theme/app_icons.dart';
 import '../../../../shared/theme/app_tokens.dart';
 import '../../../../shared/theme/app_typography.dart';
@@ -24,11 +26,26 @@ class TransactionRow extends StatelessWidget {
     super.key,
     required this.transaction,
     required this.onTap,
+    this.onLongPress,
+    this.category,
+    this.showCategory = false,
     this.hideAmount = false,
   });
 
   final TransactionView transaction;
   final VoidCallback onTap;
+
+  /// Opens the actions sheet. Null where the list is not editable.
+  final VoidCallback? onLongPress;
+
+  /// The row's category, already looked up. Passed in rather than watched
+  /// here so a list of three hundred rows does not open three hundred
+  /// subscriptions to the same table.
+  final Category? category;
+
+  /// Off on the dashboard, where the rows are a glance rather than a
+  /// workspace, and the extra line would crowd them.
+  final bool showCategory;
 
   /// Covers the figure, for the dashboard's eye. Off by default, so the
   /// transactions list the user has deliberately opened still reads normally.
@@ -43,6 +60,7 @@ class TransactionRow extends StatelessWidget {
 
     return InkWell(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: Gap.md),
         child: Row(
@@ -77,6 +95,16 @@ class TransactionRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: AppText.xs.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
+                  if (showCategory) ...[
+                    const SizedBox(height: Gap.xs),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: CategoryChip(
+                        category: category,
+                        onTap: onLongPress,
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),

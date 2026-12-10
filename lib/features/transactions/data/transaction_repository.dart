@@ -336,6 +336,8 @@ class TransactionRepository {
           ? ParseState.parsed
           : ParseState.partial,
       rawSms: message.body,
+      categoryId: transaction.categoryId,
+      remark: transaction.remark,
       counterparty: transaction.counterpartyName,
       counterpartyPhone: transaction.counterpartyPhone,
       senderAddress: message.sender,

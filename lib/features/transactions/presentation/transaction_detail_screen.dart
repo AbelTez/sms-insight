@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/formatting/formatters.dart';
+import '../../../core/database/app_database.dart';
 import '../../../core/state/app_providers.dart';
+import '../../categories/presentation/category_visuals.dart';
+import '../../categories/presentation/transaction_actions_sheet.dart';
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
@@ -250,6 +253,28 @@ class _TransactionDetailScreenState extends ConsumerState<TransactionDetailScree
               ),
             ),
           ),
+        const SizedBox(height: Gap.lg),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
+          child: Row(
+            children: [
+              Text(
+                'Category',
+                style: AppText.sm.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+              const Spacer(),
+              CategoryChip(
+                category: (ref.watch(categoriesProvider).value ??
+                        const <Category>[])
+                    .where((category) => category.id == tx.categoryId)
+                    .firstOrNull,
+                onTap: () => showCategoryPicker(context, ref, tx),
+              ),
+            ],
+          ),
+        ),
         const SizedBox(height: Gap.xl),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: Gap.screen),

@@ -6,6 +6,8 @@ import '../../../core/state/app_providers.dart';
 import '../../../shared/theme/app_icons.dart';
 import '../../../shared/theme/app_tokens.dart';
 import '../../../shared/theme/app_typography.dart';
+import '../../../core/database/app_database.dart';
+import '../../categories/presentation/transaction_actions_sheet.dart';
 import '../../../shared/widgets/card_list_sliver.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../../shared/widgets/filter_chip_row.dart';
@@ -138,6 +140,13 @@ class _TransactionsScreenState extends ConsumerState<TransactionsScreen> {
             page: data,
             hasQuery: !query.isUnfiltered,
             onOpen: widget.onOpen,
+            // Looked up once for the whole list rather than per row.
+            categories: {
+              for (final category
+                  in ref.watch(categoriesProvider).value ?? const <Category>[])
+                category.id: category,
+            },
+            onLongPress: (tx) => showTransactionActions(context, ref, tx),
             theme: theme,
           ),
         ),
@@ -190,12 +199,16 @@ class _Results extends StatelessWidget {
     required this.page,
     required this.hasQuery,
     required this.onOpen,
+    required this.categories,
+    required this.onLongPress,
     required this.theme,
   });
 
   final TransactionPage page;
   final bool hasQuery;
   final ValueChanged<TransactionView> onOpen;
+  final Map<String, Category> categories;
+  final ValueChanged<TransactionView> onLongPress;
   final ThemeData theme;
 
   @override
@@ -261,7 +274,13 @@ class _Results extends StatelessWidget {
           itemCount: list.length,
           itemBuilder: (context, index) {
             final tx = list[index];
-            return TransactionRow(transaction: tx, onTap: () => onOpen(tx));
+            return TransactionRow(
+              transaction: tx,
+              category: categories[tx.categoryId],
+              showCategory: true,
+              onTap: () => onOpen(tx),
+              onLongPress: () => onLongPress(tx),
+            );
           },
         ),
       ],
