@@ -127,6 +127,24 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// any prompt elsewhere update together.
   /// Asks for a PIN twice, so a typo does not lock the user out of their
   /// own records.
+  /// Asks for the figure the user wants the month to stay under.
+  ///
+  /// Nothing is suggested. An app that proposes a number has guessed at
+  /// somebody's income, their rent and their family, and will be wrong in a
+  /// way that makes the whole feature feel like a lecture.
+  Future<void> _setLimit(double? current) async {
+    final chosen = await showDialog<double?>(
+      context: context,
+      builder: (context) => _LimitDialog(current: current),
+    );
+    // Null means the dialog was dismissed; clearing is its own result.
+    if (chosen == null) return;
+
+    await ref.read(budgetRepositoryProvider).setLimit(
+      chosen.isNegative ? null : chosen,
+    );
+  }
+
   Future<void> _setPin() async {
     final pin = await showDialog<String>(
       context: context,
@@ -241,6 +259,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         ref.watch(preferencesProvider).value ?? const NotificationPreferences();
     final lockEnabled = ref.watch(appLockEnabledProvider).value ?? false;
     final themeMode = ref.watch(themeModeProvider).value ?? ThemeMode.system;
+    final limit = ref.watch(monthlyLimitProvider).value;
 
     return ListView(
       padding: const EdgeInsets.only(bottom: Gap.xl),
@@ -252,6 +271,20 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           background: tokens.successSoft,
           title: 'All data stays on this phone',
           subtitle: 'No account · No cloud sync',
+        ),
+        const SectionTitle(title: 'Spending'),
+        AppCard.flush(
+          margin: const EdgeInsets.symmetric(horizontal: Gap.screen),
+          child: _SettingsRow(
+            icon: AppIcons.money,
+            label: 'Monthly limit',
+            subtitle: limit == null
+                ? 'Not set · no warnings while the month runs down'
+                : '${formatEtb(limit)} ETB · warned at half, four fifths '
+                      'and all of it',
+            onTap: () => _setLimit(limit),
+            trailing: const _Chevron(),
+          ),
         ),
         const SectionTitle(title: 'Appearance'),
         AppCard.flush(
@@ -558,6 +591,90 @@ class _PinDialogState extends State<_PinDialog> {
         TextButton(
           onPressed: _canSubmit ? () => Navigator.of(context).pop(_pin.text) : null,
           child: const Text('Set PIN'),
+        ),
+      ],
+    );
+  }
+}
+
+/// Asks for a monthly limit, and offers to remove one that exists.
+class _LimitDialog extends StatefulWidget {
+  const _LimitDialog({required this.current});
+
+  final double? current;
+
+  @override
+  State<_LimitDialog> createState() => _LimitDialogState();
+}
+
+class _LimitDialogState extends State<_LimitDialog> {
+  late final TextEditingController _amount = TextEditingController(
+    text: widget.current == null ? '' : widget.current!.round().toString(),
+  );
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  double? get _parsed {
+    // Thousands separators and spaces are what people actually type.
+    final cleaned = _amount.text.replaceAll(RegExp(r'[,\s]'), '');
+    final value = double.tryParse(cleaned);
+    if (value == null || value <= 0) return null;
+    return value;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return AlertDialog(
+      title: const Text('Monthly spending limit'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'What do you want to keep the month under? You will be told at '
+            'half of it, at four fifths, and when it is gone — while there '
+            'is still month left to do something about it.',
+            style: AppText.xs.copyWith(
+              height: 1.5,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: Gap.lg),
+          TextField(
+            controller: _amount,
+            autofocus: true,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            onChanged: (_) => setState(() {}),
+            decoration: const InputDecoration(
+              labelText: 'Amount',
+              suffixText: 'ETB',
+            ),
+          ),
+        ],
+      ),
+      actions: [
+        if (widget.current != null)
+          TextButton(
+            // A negative figure is impossible to type and is the signal to
+            // clear, which keeps "dismissed" and "removed" as separate
+            // answers rather than both arriving as null.
+            onPressed: () => Navigator.of(context).pop(-1.0),
+            child: const Text('Remove limit'),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(
+          onPressed:
+              _parsed == null ? null : () => Navigator.of(context).pop(_parsed),
+          child: const Text('Save'),
         ),
       ],
     );

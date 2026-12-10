@@ -60,6 +60,12 @@ class NotificationPolicy {
         if (!preferences.expiryReminders) {
           return const NotificationDecision.suppress('Package reminders are off');
         }
+      case AlertType.budget:
+        // Not gated by a switch either, for a different reason: setting a
+        // monthly limit is itself the request to be told about it. Someone
+        // who does not want these removes the limit, rather than keeping a
+        // limit the app has been told to say nothing about.
+        break;
       case AlertType.security:
         // Never gated by a category switch. Someone turning off transaction
         // alerts has not asked to stop hearing that their account was
@@ -92,6 +98,7 @@ class NotificationPolicy {
       AlertType.expiry => 'A package is expiring',
       AlertType.exhausted => 'A package has run out',
       AlertType.lowBalance => 'Low balance reported',
+      AlertType.budget => 'Spending update',
       AlertType.security => 'Security notice',
       AlertType.unknown => 'New message',
     };

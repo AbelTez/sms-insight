@@ -2,6 +2,7 @@ import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sms_insight/core/database/app_database.dart';
+import 'package:sms_insight/features/budget/data/budget_repository.dart';
 import 'package:sms_insight/features/categories/data/category_repository.dart';
 import 'package:sms_insight/features/messages/data/message_repository.dart';
 import 'package:sms_insight/features/notifications/data/preferences_repository.dart';
@@ -153,13 +154,17 @@ void main() {
             raw.execute('ALTER TABLE transactions ADD COLUMN remark TEXT NULL');
           }
 
+          if (version >= 9) {
+            raw.execute('ALTER TABLE messages ADD COLUMN body_deleted_at INTEGER NULL');
+          }
+
           raw.execute('PRAGMA user_version = $version');
         },
       ),
     );
   }
 
-  for (final from in [1, 2, 3, 4, 5, 6, 7, 8]) {
+  for (final from in [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
     test('upgrades from version $from and stays usable', () async {
       final db = openAt(from);
       addTearDown(db.close);
@@ -204,6 +209,12 @@ void main() {
       expect(await MessageRepository(db).forget(['m1']), 1);
       expect(await MessageRepository(db).watchMessages().first, isEmpty);
       expect(await db.select(db.transactions).get(), hasLength(1));
+
+      // Added in 10: the monthly limit, which lives on the same single
+      // preferences row as the lock and the notification watermark.
+      await BudgetRepository(db).setLimit(3000);
+      expect(await BudgetRepository(db).limit(), 3000);
+      expect(await AppLockRepository(db).verify('4821'), isTrue);
     });
   }
 }

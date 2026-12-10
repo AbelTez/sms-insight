@@ -5538,6 +5538,17 @@ class $PreferencesTable extends Preferences
     requiredDuringInsert: false,
     defaultValue: const Constant(1),
   );
+  static const VerificationMeta _monthlyLimitMinorMeta = const VerificationMeta(
+    'monthlyLimitMinor',
+  );
+  @override
+  late final GeneratedColumn<int> monthlyLimitMinor = GeneratedColumn<int>(
+    'monthly_limit_minor',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _lastNotifiedAtMillisMeta =
       const VerificationMeta('lastNotifiedAtMillis');
   @override
@@ -5561,6 +5572,7 @@ class $PreferencesTable extends Preferences
     pinHash,
     pinSalt,
     lockAfterMinutes,
+    monthlyLimitMinor,
     lastNotifiedAtMillis,
   ];
   @override
@@ -5659,6 +5671,15 @@ class $PreferencesTable extends Preferences
         ),
       );
     }
+    if (data.containsKey('monthly_limit_minor')) {
+      context.handle(
+        _monthlyLimitMinorMeta,
+        monthlyLimitMinor.isAcceptableOrUnknown(
+          data['monthly_limit_minor']!,
+          _monthlyLimitMinorMeta,
+        ),
+      );
+    }
     if (data.containsKey('last_notified_at_millis')) {
       context.handle(
         _lastNotifiedAtMillisMeta,
@@ -5721,6 +5742,10 @@ class $PreferencesTable extends Preferences
         DriftSqlType.int,
         data['${effectivePrefix}lock_after_minutes'],
       )!,
+      monthlyLimitMinor: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}monthly_limit_minor'],
+      ),
       lastNotifiedAtMillis: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}last_notified_at_millis'],
@@ -5766,6 +5791,11 @@ class Preference extends DataClass implements Insertable<Preference> {
   /// How long the app may stay open in the background before locking again.
   final int lockAfterMinutes;
 
+  /// What the user decided they want to keep the month's spending under,
+  /// in minor units. Null means they have not set one, which the app must
+  /// treat as "no opinion" rather than as a limit of zero.
+  final int? monthlyLimitMinor;
+
   /// The newest alert already announced, as epoch milliseconds.
   ///
   /// Without it a restart would re-notify everything in the table, which is
@@ -5783,6 +5813,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     this.pinHash,
     this.pinSalt,
     required this.lockAfterMinutes,
+    this.monthlyLimitMinor,
     this.lastNotifiedAtMillis,
   });
   @override
@@ -5805,6 +5836,9 @@ class Preference extends DataClass implements Insertable<Preference> {
       map['pin_salt'] = Variable<String>(pinSalt);
     }
     map['lock_after_minutes'] = Variable<int>(lockAfterMinutes);
+    if (!nullToAbsent || monthlyLimitMinor != null) {
+      map['monthly_limit_minor'] = Variable<int>(monthlyLimitMinor);
+    }
     if (!nullToAbsent || lastNotifiedAtMillis != null) {
       map['last_notified_at_millis'] = Variable<int>(lastNotifiedAtMillis);
     }
@@ -5828,6 +5862,9 @@ class Preference extends DataClass implements Insertable<Preference> {
           ? const Value.absent()
           : Value(pinSalt),
       lockAfterMinutes: Value(lockAfterMinutes),
+      monthlyLimitMinor: monthlyLimitMinor == null && nullToAbsent
+          ? const Value.absent()
+          : Value(monthlyLimitMinor),
       lastNotifiedAtMillis: lastNotifiedAtMillis == null && nullToAbsent
           ? const Value.absent()
           : Value(lastNotifiedAtMillis),
@@ -5857,6 +5894,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       pinHash: serializer.fromJson<String?>(json['pinHash']),
       pinSalt: serializer.fromJson<String?>(json['pinSalt']),
       lockAfterMinutes: serializer.fromJson<int>(json['lockAfterMinutes']),
+      monthlyLimitMinor: serializer.fromJson<int?>(json['monthlyLimitMinor']),
       lastNotifiedAtMillis: serializer.fromJson<int?>(
         json['lastNotifiedAtMillis'],
       ),
@@ -5879,6 +5917,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       'pinHash': serializer.toJson<String?>(pinHash),
       'pinSalt': serializer.toJson<String?>(pinSalt),
       'lockAfterMinutes': serializer.toJson<int>(lockAfterMinutes),
+      'monthlyLimitMinor': serializer.toJson<int?>(monthlyLimitMinor),
       'lastNotifiedAtMillis': serializer.toJson<int?>(lastNotifiedAtMillis),
     };
   }
@@ -5895,6 +5934,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     Value<String?> pinHash = const Value.absent(),
     Value<String?> pinSalt = const Value.absent(),
     int? lockAfterMinutes,
+    Value<int?> monthlyLimitMinor = const Value.absent(),
     Value<int?> lastNotifiedAtMillis = const Value.absent(),
   }) => Preference(
     id: id ?? this.id,
@@ -5909,6 +5949,9 @@ class Preference extends DataClass implements Insertable<Preference> {
     pinHash: pinHash.present ? pinHash.value : this.pinHash,
     pinSalt: pinSalt.present ? pinSalt.value : this.pinSalt,
     lockAfterMinutes: lockAfterMinutes ?? this.lockAfterMinutes,
+    monthlyLimitMinor: monthlyLimitMinor.present
+        ? monthlyLimitMinor.value
+        : this.monthlyLimitMinor,
     lastNotifiedAtMillis: lastNotifiedAtMillis.present
         ? lastNotifiedAtMillis.value
         : this.lastNotifiedAtMillis,
@@ -5940,6 +5983,9 @@ class Preference extends DataClass implements Insertable<Preference> {
       lockAfterMinutes: data.lockAfterMinutes.present
           ? data.lockAfterMinutes.value
           : this.lockAfterMinutes,
+      monthlyLimitMinor: data.monthlyLimitMinor.present
+          ? data.monthlyLimitMinor.value
+          : this.monthlyLimitMinor,
       lastNotifiedAtMillis: data.lastNotifiedAtMillis.present
           ? data.lastNotifiedAtMillis.value
           : this.lastNotifiedAtMillis,
@@ -5960,6 +6006,7 @@ class Preference extends DataClass implements Insertable<Preference> {
           ..write('pinHash: $pinHash, ')
           ..write('pinSalt: $pinSalt, ')
           ..write('lockAfterMinutes: $lockAfterMinutes, ')
+          ..write('monthlyLimitMinor: $monthlyLimitMinor, ')
           ..write('lastNotifiedAtMillis: $lastNotifiedAtMillis')
           ..write(')'))
         .toString();
@@ -5978,6 +6025,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     pinHash,
     pinSalt,
     lockAfterMinutes,
+    monthlyLimitMinor,
     lastNotifiedAtMillis,
   );
   @override
@@ -5995,6 +6043,7 @@ class Preference extends DataClass implements Insertable<Preference> {
           other.pinHash == this.pinHash &&
           other.pinSalt == this.pinSalt &&
           other.lockAfterMinutes == this.lockAfterMinutes &&
+          other.monthlyLimitMinor == this.monthlyLimitMinor &&
           other.lastNotifiedAtMillis == this.lastNotifiedAtMillis);
 }
 
@@ -6010,6 +6059,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
   final Value<String?> pinHash;
   final Value<String?> pinSalt;
   final Value<int> lockAfterMinutes;
+  final Value<int?> monthlyLimitMinor;
   final Value<int?> lastNotifiedAtMillis;
   const PreferencesCompanion({
     this.id = const Value.absent(),
@@ -6023,6 +6073,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     this.pinHash = const Value.absent(),
     this.pinSalt = const Value.absent(),
     this.lockAfterMinutes = const Value.absent(),
+    this.monthlyLimitMinor = const Value.absent(),
     this.lastNotifiedAtMillis = const Value.absent(),
   });
   PreferencesCompanion.insert({
@@ -6037,6 +6088,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     this.pinHash = const Value.absent(),
     this.pinSalt = const Value.absent(),
     this.lockAfterMinutes = const Value.absent(),
+    this.monthlyLimitMinor = const Value.absent(),
     this.lastNotifiedAtMillis = const Value.absent(),
   });
   static Insertable<Preference> custom({
@@ -6051,6 +6103,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     Expression<String>? pinHash,
     Expression<String>? pinSalt,
     Expression<int>? lockAfterMinutes,
+    Expression<int>? monthlyLimitMinor,
     Expression<int>? lastNotifiedAtMillis,
   }) {
     return RawValuesInsertable({
@@ -6068,6 +6121,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
       if (pinHash != null) 'pin_hash': pinHash,
       if (pinSalt != null) 'pin_salt': pinSalt,
       if (lockAfterMinutes != null) 'lock_after_minutes': lockAfterMinutes,
+      if (monthlyLimitMinor != null) 'monthly_limit_minor': monthlyLimitMinor,
       if (lastNotifiedAtMillis != null)
         'last_notified_at_millis': lastNotifiedAtMillis,
     });
@@ -6085,6 +6139,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     Value<String?>? pinHash,
     Value<String?>? pinSalt,
     Value<int>? lockAfterMinutes,
+    Value<int?>? monthlyLimitMinor,
     Value<int?>? lastNotifiedAtMillis,
   }) {
     return PreferencesCompanion(
@@ -6101,6 +6156,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
       pinHash: pinHash ?? this.pinHash,
       pinSalt: pinSalt ?? this.pinSalt,
       lockAfterMinutes: lockAfterMinutes ?? this.lockAfterMinutes,
+      monthlyLimitMinor: monthlyLimitMinor ?? this.monthlyLimitMinor,
       lastNotifiedAtMillis: lastNotifiedAtMillis ?? this.lastNotifiedAtMillis,
     );
   }
@@ -6145,6 +6201,9 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     if (lockAfterMinutes.present) {
       map['lock_after_minutes'] = Variable<int>(lockAfterMinutes.value);
     }
+    if (monthlyLimitMinor.present) {
+      map['monthly_limit_minor'] = Variable<int>(monthlyLimitMinor.value);
+    }
     if (lastNotifiedAtMillis.present) {
       map['last_notified_at_millis'] = Variable<int>(
         lastNotifiedAtMillis.value,
@@ -6167,6 +6226,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
           ..write('pinHash: $pinHash, ')
           ..write('pinSalt: $pinSalt, ')
           ..write('lockAfterMinutes: $lockAfterMinutes, ')
+          ..write('monthlyLimitMinor: $monthlyLimitMinor, ')
           ..write('lastNotifiedAtMillis: $lastNotifiedAtMillis')
           ..write(')'))
         .toString();
@@ -10617,6 +10677,7 @@ typedef $$PreferencesTableCreateCompanionBuilder =
       Value<String?> pinHash,
       Value<String?> pinSalt,
       Value<int> lockAfterMinutes,
+      Value<int?> monthlyLimitMinor,
       Value<int?> lastNotifiedAtMillis,
     });
 typedef $$PreferencesTableUpdateCompanionBuilder =
@@ -10632,6 +10693,7 @@ typedef $$PreferencesTableUpdateCompanionBuilder =
       Value<String?> pinHash,
       Value<String?> pinSalt,
       Value<int> lockAfterMinutes,
+      Value<int?> monthlyLimitMinor,
       Value<int?> lastNotifiedAtMillis,
     });
 
@@ -10696,6 +10758,11 @@ class $$PreferencesTableFilterComposer
 
   ColumnFilters<int> get lockAfterMinutes => $composableBuilder(
     column: $table.lockAfterMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get monthlyLimitMinor => $composableBuilder(
+    column: $table.monthlyLimitMinor,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -10769,6 +10836,11 @@ class $$PreferencesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<int> get monthlyLimitMinor => $composableBuilder(
+    column: $table.monthlyLimitMinor,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get lastNotifiedAtMillis => $composableBuilder(
     column: $table.lastNotifiedAtMillis,
     builder: (column) => ColumnOrderings(column),
@@ -10831,6 +10903,11 @@ class $$PreferencesTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<int> get monthlyLimitMinor => $composableBuilder(
+    column: $table.monthlyLimitMinor,
+    builder: (column) => column,
+  );
+
   GeneratedColumn<int> get lastNotifiedAtMillis => $composableBuilder(
     column: $table.lastNotifiedAtMillis,
     builder: (column) => column,
@@ -10879,6 +10956,7 @@ class $$PreferencesTableTableManager
                 Value<String?> pinHash = const Value.absent(),
                 Value<String?> pinSalt = const Value.absent(),
                 Value<int> lockAfterMinutes = const Value.absent(),
+                Value<int?> monthlyLimitMinor = const Value.absent(),
                 Value<int?> lastNotifiedAtMillis = const Value.absent(),
               }) => PreferencesCompanion(
                 id: id,
@@ -10892,6 +10970,7 @@ class $$PreferencesTableTableManager
                 pinHash: pinHash,
                 pinSalt: pinSalt,
                 lockAfterMinutes: lockAfterMinutes,
+                monthlyLimitMinor: monthlyLimitMinor,
                 lastNotifiedAtMillis: lastNotifiedAtMillis,
               ),
           createCompanionCallback:
@@ -10907,6 +10986,7 @@ class $$PreferencesTableTableManager
                 Value<String?> pinHash = const Value.absent(),
                 Value<String?> pinSalt = const Value.absent(),
                 Value<int> lockAfterMinutes = const Value.absent(),
+                Value<int?> monthlyLimitMinor = const Value.absent(),
                 Value<int?> lastNotifiedAtMillis = const Value.absent(),
               }) => PreferencesCompanion.insert(
                 id: id,
@@ -10920,6 +11000,7 @@ class $$PreferencesTableTableManager
                 pinHash: pinHash,
                 pinSalt: pinSalt,
                 lockAfterMinutes: lockAfterMinutes,
+                monthlyLimitMinor: monthlyLimitMinor,
                 lastNotifiedAtMillis: lastNotifiedAtMillis,
               ),
           withReferenceMapper: (p0) => p0

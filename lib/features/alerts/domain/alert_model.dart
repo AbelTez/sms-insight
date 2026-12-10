@@ -3,6 +3,9 @@ enum AlertType {
   transaction,
   expiry,
   exhausted,
+
+  /// The month's spending against the limit the user set for it.
+  budget,
   security,
   lowBalance,
   unknown;
@@ -10,6 +13,8 @@ enum AlertType {
   static AlertType fromString(String? value) {
     if (value == null) return AlertType.unknown;
     switch (value.toLowerCase().trim()) {
+      case 'budget':
+        return AlertType.budget;
       case 'transaction':
         return AlertType.transaction;
       case 'expiry':

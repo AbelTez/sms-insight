@@ -43,6 +43,11 @@ class Preferences extends Table {
   /// How long the app may stay open in the background before locking again.
   IntColumn get lockAfterMinutes => integer().withDefault(const Constant(1))();
 
+  /// What the user decided they want to keep the month's spending under,
+  /// in minor units. Null means they have not set one, which the app must
+  /// treat as "no opinion" rather than as a limit of zero.
+  IntColumn get monthlyLimitMinor => integer().nullable()();
+
   /// The newest alert already announced, as epoch milliseconds.
   ///
   /// Without it a restart would re-notify everything in the table, which is

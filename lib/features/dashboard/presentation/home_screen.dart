@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/state/app_providers.dart';
+import '../../budget/domain/spending_pace.dart';
 import '../../categories/presentation/transaction_actions_sheet.dart';
 import '../../../shared/widgets/async_view.dart';
 import '../../ingestion/domain/sms_gateway.dart';
@@ -80,6 +81,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final capability = ref.watch(ingestionCapabilityProvider).value;
     final profile = ref.watch(userProfileProvider).value;
     final hidden = ref.watch(amountsHiddenProvider);
+    final pace = ref.watch(spendingPaceProvider).value;
 
     // One spinner until the first read lands, so an empty dashboard is never
     // mistaken for one that is still loading.
@@ -163,6 +165,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             onPeriodChanged: (value) => setState(() => _period = value),
           ),
         ),
+        if (pace != null && pace.verdict != PaceVerdict.noLimit) ...[
+          const SizedBox(height: Gap.md),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Gap.screen),
+            child: _PaceCard(pace: pace, hidden: hidden),
+          ),
+        ],
         if (balances.isNotEmpty) ...[
           const SectionTitle(title: 'Balances'),
           AppCard.flush(
@@ -643,6 +652,102 @@ class _BalanceRow extends StatelessWidget {
           Text(
             hidden ? 'ETB $hiddenMoney' : 'ETB ${formatEtb(balance.amount)}',
             style: AppText.number(15, color: theme.colorScheme.onSurface),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How the month is going against the limit the user set.
+///
+/// Says it in days rather than percentages. "Day 18, and the spending is at
+/// day 26" is a sentence somebody can act on; "you have used 84% of your
+/// budget" is a statistic about the past.
+class _PaceCard extends StatelessWidget {
+  const _PaceCard({required this.pace, required this.hidden});
+
+  final SpendingPace pace;
+  final bool hidden;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final tokens = theme.tokens;
+
+    final (Color tone, String headline) = switch (pace.verdict) {
+      PaceVerdict.over => (tokens.danger, 'Over your limit'),
+      PaceVerdict.ahead => (tokens.warning, 'Spending faster than the month'),
+      PaceVerdict.onTrack => (tokens.success, 'On track'),
+      PaceVerdict.comfortable => (tokens.success, 'Comfortably under'),
+      PaceVerdict.noLimit => (theme.colorScheme.onSurfaceVariant, ''),
+    };
+
+    final asDays = pace.spentAsDays?.round();
+    final daysLeft = pace.daysInMonth - pace.dayOfMonth;
+    final remaining = pace.remaining ?? 0;
+
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                pace.verdict == PaceVerdict.over
+                    ? AppIcons.warning
+                    : AppIcons.money,
+                size: 16,
+                color: tone,
+              ),
+              const SizedBox(width: Gap.sm),
+              Expanded(
+                child: Text(
+                  headline,
+                  style: AppText.sm.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: tone,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: Gap.sm),
+          ClipRRect(
+            borderRadius: AppRadius.pill,
+            child: LinearProgressIndicator(
+              value: (pace.shareOfLimit ?? 0).clamp(0, 1),
+              minHeight: 6,
+              backgroundColor: theme.colorScheme.surfaceContainerHighest,
+              valueColor: AlwaysStoppedAnimation(tone),
+            ),
+          ),
+          const SizedBox(height: Gap.sm),
+          Text(
+            // The eye covers these too: a limit and what is left of it say
+            // as much about someone's money as a balance does.
+            hidden
+                ? '$hiddenMoney of $hiddenMoney ETB'
+                : '${formatEtb(pace.spent)} of ${formatEtb(pace.limit!)} ETB',
+            style: AppText.number(16, color: theme.colorScheme.onSurface),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            switch (pace.verdict) {
+              PaceVerdict.over when daysLeft > 0 => hidden
+                  ? '$daysLeft day${daysLeft == 1 ? '' : 's'} of the month left.'
+                  : '${formatEtb(-remaining)} ETB over, with $daysLeft '
+                        'day${daysLeft == 1 ? '' : 's'} still to go.',
+              PaceVerdict.over => 'The month is done.',
+              _ when asDays != null =>
+                'Day ${pace.dayOfMonth} of the month, and the spending is at '
+                    'day $asDays.',
+              _ => '',
+            },
+            style: AppText.xs.copyWith(
+              height: 1.4,
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
         ],
       ),

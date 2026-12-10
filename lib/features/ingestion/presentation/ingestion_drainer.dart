@@ -55,6 +55,9 @@ class _IngestionDrainerState extends ConsumerState<IngestionDrainer>
       // all, so the sweep has to run on its own schedule rather than in
       // response to one.
       await ref.read(generateExpiryAlertsProvider)();
+      // After the import, because the message that just arrived is usually
+      // the spend being warned about.
+      await ref.read(generateBudgetAlertsProvider)();
       // Immediately after, so anything recorded just now is announced
       // rather than waiting for the next launch.
       await ref.read(deliverAlertsProvider)();

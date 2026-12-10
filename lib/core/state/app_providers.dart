@@ -13,6 +13,9 @@ import '../../features/insights/data/insights_repository.dart';
 import '../../features/insights/domain/monthly_insights.dart';
 import '../../features/messages/data/message_repository.dart';
 import '../../features/notifications/data/local_notification_service.dart';
+import '../../features/budget/data/budget_repository.dart';
+import '../../features/budget/domain/generate_budget_alerts_use_case.dart';
+import '../../features/budget/domain/spending_pace.dart';
 import '../../features/categories/data/category_repository.dart';
 import '../../features/notifications/data/preferences_repository.dart';
 import '../../features/notifications/domain/deliver_alerts_use_case.dart';
@@ -68,6 +71,27 @@ final appLockRepositoryProvider = Provider<AppLockRepository>(
 
 final categoryRepositoryProvider = Provider<CategoryRepository>(
   (ref) => CategoryRepository(ref.watch(appDatabaseProvider)),
+);
+
+final budgetRepositoryProvider = Provider<BudgetRepository>(
+  (ref) => BudgetRepository(ref.watch(appDatabaseProvider)),
+);
+
+/// What the user is trying to keep the month under, if anything.
+final monthlyLimitProvider = StreamProvider<double?>(
+  (ref) => ref.watch(budgetRepositoryProvider).watchLimit(),
+);
+
+/// How this month is going against it.
+final spendingPaceProvider = StreamProvider<SpendingPace>(
+  (ref) => ref.watch(budgetRepositoryProvider).watchPace(),
+);
+
+final generateBudgetAlertsProvider = Provider<GenerateBudgetAlertsUseCase>(
+  (ref) => GenerateBudgetAlertsUseCase(
+    budget: ref.watch(budgetRepositoryProvider),
+    alerts: ref.watch(alertRepositoryProvider),
+  ),
 );
 
 /// Every category, in the order the user arranged them.
